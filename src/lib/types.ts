@@ -83,6 +83,10 @@ export interface Settings {
   categoryBudgets: Record<string, number>;
   /** Lump-sum categories (rent, EMIs…) set aside before working out the daily amount. Undefined = defaults. */
   fixedCategories?: string[];
+  /** Android app: read bank SMS — 'auto' adds spends straight away, 'review' opens them for a quick check. */
+  smsImport?: 'off' | 'auto' | 'review';
+  /** Android app: newest SMS timestamp already looked at. */
+  smsLastSync?: number;
   autoLockMinutes: number;
   theme: 'system' | 'light' | 'dark';
   hideAmounts: boolean;

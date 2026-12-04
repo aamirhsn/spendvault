@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: the Fiscus coin stack as a white silhouette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M345,250h340a75,75 0 0 1 0,150h-340a75,75 0 0 1 0,-150z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M345,440h230a75,75 0 0 1 0,150h-230a75,75 0 0 1 0,-150z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M345,630h20a75,75 0 0 1 0,150h-20a75,75 0 0 1 0,-150z" />
+</vector>

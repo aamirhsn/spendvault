@@ -7,12 +7,14 @@
 // a signed assertion — and without a successful biometric check the DEK cannot be unwrapped.
 
 import { randomBytes } from './crypto';
+import { isNative, nativeBiometricAvailable, nativeBiometricSecret, nativeRegisterBiometric } from './native';
 
 export function webauthnAvailable() {
   return typeof window !== 'undefined' && !!window.PublicKeyCredential && window.isSecureContext;
 }
 
 export async function platformAuthenticatorAvailable() {
+  if (isNative) return nativeBiometricAvailable();
   if (!webauthnAvailable()) return false;
   try {
     return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
@@ -32,6 +34,8 @@ const asArrayBuffer = (b: BufferSource): ArrayBuffer =>
   b instanceof ArrayBuffer ? b : (b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
 
 export async function registerBiometric(prfSalt: Uint8Array): Promise<{ credentialId: Uint8Array; secret: ArrayBuffer }> {
+  // Android app: secret sealed in the hardware Keystore behind BiometricPrompt.
+  if (isNative) return nativeRegisterBiometric();
   const cred = (await navigator.credentials.create({
     publicKey: {
       rp: { name: 'Fiscus' },
@@ -58,6 +62,7 @@ export async function registerBiometric(prfSalt: Uint8Array): Promise<{ credenti
 }
 
 export async function biometricSecret(credentialId: Uint8Array, prfSalt: Uint8Array): Promise<ArrayBuffer> {
+  if (isNative) return nativeBiometricSecret(credentialId);
   const cred = (await navigator.credentials.get({
     publicKey: {
       challenge: randomBytes(32),

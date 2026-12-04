@@ -4,7 +4,8 @@ import * as V from '../lib/vault';
 import { platformAuthenticatorAvailable } from '../lib/webauthn';
 import { todayISO } from '../lib/format';
 import type { Settings } from '../lib/types';
-import { FieldRow, Group, NavRow, Sheet, Toggle, bioName, toast } from '../components/ui';
+import { FieldRow, Group, NavRow, Segmented, Sheet, Toggle, bioName, toast } from '../components/ui';
+import { isAndroid, smsPermission } from '../lib/native';
 import { BudgetsSheet } from '../components/Budgets';
 import { money } from '../lib/format';
 import { paymentLabel } from '../components/TxnRow';
@@ -79,6 +80,33 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
             </>
           )}
         </Group>
+
+        {isAndroid && (
+          <Group
+            header="Bank SMS"
+            footer={(data.settings.smsImport ?? 'off') === 'auto'
+              ? 'New bank debit messages become spends automatically when you open Fiscus, categorised by your SMS Rules. You can undo each import.'
+              : (data.settings.smsImport ?? 'off') === 'review'
+                ? 'Fiscus shows new bank debit messages for a quick check before adding them.'
+                : 'Let Fiscus read bank and card alerts on this phone. Messages are read on the device and never uploaded.'}
+          >
+            <div className="cell">
+              <Segmented
+                full
+                value={data.settings.smsImport ?? 'off'}
+                options={[{ value: 'off', label: 'Off' }, { value: 'review', label: 'Review' }, { value: 'auto', label: 'Auto-add' }]}
+                onChange={async (v) => {
+                  if (v !== 'off' && !(await smsPermission(true))) {
+                    toast('SMS access is off', { kind: 'warn', detail: 'Allow SMS for Fiscus in Android Settings → Apps → Fiscus → Permissions.' });
+                    return;
+                  }
+                  set({ smsImport: v });
+                  if (v !== 'off') toast(v === 'auto' ? 'Auto-add is on' : 'Review is on', { detail: 'Checking the last 7 days of bank messages next time Fiscus opens.' });
+                }}
+              />
+            </div>
+          </Group>
+        )}
 
         <Group header="Messages">
           <NavRow icon={<IMessage />} iconBg="var(--teal)" title="Import from Bank SMS" onClick={() => { onClose(); openMessages(); }} />

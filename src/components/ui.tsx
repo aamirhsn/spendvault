@@ -194,6 +194,7 @@ export function ToastHost() {
 /** “Face ID” on iPhone/iPad, “Touch ID” on Mac, otherwise “fingerprint / face unlock”. */
 export const bioName = () => {
   const ua = navigator.userAgent;
+  if (/Android/.test(ua)) return 'Biometric unlock';
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'Face ID';
   if (/Macintosh/.test(ua)) return 'Touch ID';
   return 'Fingerprint unlock';

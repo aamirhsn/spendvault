@@ -14,6 +14,7 @@ import { GiftCards } from './screens/GiftCards';
 import { Cards } from './screens/Cards';
 import { SettingsSheet } from './screens/Settings';
 import type { Transaction } from './lib/types';
+import { NativeBridge } from './components/NativeBridge';
 
 const THEME_KEY = 'sv-theme'; // non-sensitive UI preference, kept outside the vault so the lock screen matches
 
@@ -36,6 +37,10 @@ function useTheme(pref: string | undefined) {
       const light = choice === 'light' || (choice === 'system' && mq.matches);
       document.documentElement.dataset.theme = light ? 'light' : 'dark';
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#f2f2f7' : '#000000');
+      // Android app: dark status-bar icons on the light theme, light icons on the dark theme.
+      if ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) {
+        import('@capacitor/status-bar').then(({ StatusBar, Style }) => StatusBar.setStyle({ style: light ? Style.Light : Style.Dark }).catch(() => {}));
+      }
     };
     apply();
     mq.addEventListener('change', apply);
@@ -127,6 +132,7 @@ export default function App() {
       {messages.open && <MessagesSheet initialText={messages.text} onClose={() => setMessages({ open: false })} />}
       <UnlockSheet />
       <ToastHost />
+      <NativeBridge />
     </NavCtx.Provider>
   );
 }

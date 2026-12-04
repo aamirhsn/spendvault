@@ -15,6 +15,7 @@ import {
 import { idbClear, idbDel, idbGet, idbSet } from './db';
 import { type VaultData, emptyVault, DEFAULT_SETTINGS } from './types';
 import { biometricSecret, registerBiometric } from './webauthn';
+import { isNative, nativeForgetBiometric } from './native';
 
 const META_KEY = 'meta';
 const DATA_KEY = 'vault';
@@ -152,6 +153,7 @@ export async function enableBiometric(passcode: string) {
 export async function disableBiometric() {
   const meta = await loadMeta();
   if (!meta) return;
+  if (meta.biometric && isNative) await nativeForgetBiometric(meta.biometric.credentialId);
   delete meta.biometric;
   await idbSet(META_KEY, meta);
   return meta;
