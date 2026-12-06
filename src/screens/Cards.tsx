@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNav } from '../lib/nav';
 import { useStore } from '../lib/store';
 import type { CardKind, CardNetwork, PaymentCard, Transaction } from '../lib/types';
@@ -9,7 +9,6 @@ import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, 
 import { useVerify } from '../components/Verify';
 import { LogoPicker } from '../components/LogoPicker';
 import { IAlert, IBank, IBell, ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, ITag, IUser, IWallet } from '../components/Icons';
-import { VaultGate } from './Lock';
 
 /** Suggestions for the Bank field (free text still works). */
 const BANK_NAMES = ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'SBI Card', 'Kotak Mahindra Bank', 'AU Small Finance Bank', 'BOBCARD', 'IDFC FIRST Bank', 'IndusInd Bank', 'Yes Bank', 'HSBC', 'Standard Chartered', 'American Express', 'slice', 'RBL Bank', 'Federal Bank', 'OneCard'];
@@ -162,34 +161,17 @@ function cycleSpend(c: PaymentCard, txns: Transaction[]) {
     .reduce((a, x) => a + x.amount - x.giftCards.reduce((s, g) => s + g.amount, 0), 0);
 }
 
+/** The card list shows only non-secret details (name, last 4, finish, dues), so it opens without a PIN.
+ *  Opening, adding or editing a card asks for the PIN / biometrics, because those show or save secrets. */
 export function Cards() {
-  const { vault, lock } = useStore();
-  // Stay on the gate until it reports done (it may still be offering Face ID after a new PIN).
-  const [gate, setGate] = useState(vault !== 'unlocked');
-  useEffect(() => { if (vault !== 'unlocked') setGate(true); }, [vault]);
-  const finish = useCallback(() => setGate(false), []);
-  if (gate || vault !== 'unlocked') {
-    return (
-      <div className="screen">
-        <div className="wash" style={{ ['--wash' as string]: '#c4eedb' }} />
-        <header className="topbar"><h1>Cards</h1></header>
-        <div className="card" style={{ padding: '22px 12px 26px', maxWidth: 420, margin: '0 auto' }}>
-          <VaultGate onDone={finish} />
-        </div>
-      </div>
-    );
-  }
-  return <CardsUnlocked onLock={lock} />;
-}
-
-function CardsUnlocked({ onLock }: { onLock: () => void }) {
-  const { data } = useStore();
+  const { data, vault, lock, requestUnlock } = useStore();
+  const unlock = (reason: string) => requestUnlock(reason);
   const nav = useNav();
   const { cards, settings, transactions } = data;
   const [kind, setKind] = useState<'all' | CardKind>('all');
   const [form, setForm] = useState<{ open: boolean; edit?: PaymentCard }>({ open: false });
   useEffect(() => {
-    if (nav.intent === 'card') { nav.clearIntent(); setForm({ open: true }); }
+    if (nav.intent === 'card') { nav.clearIntent(); openForm(); }
   }, [nav]);
   const [detail, setDetail] = useState<string | null>(null);
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts, decimals: false });
@@ -202,15 +184,17 @@ function CardsUnlocked({ onLock }: { onLock: () => void }) {
   const cycle = useMemo(() => credit.reduce((a, c) => a + cycleSpend(c, transactions), 0), [credit, transactions]);
   const util = limit > 0 ? ((outstanding + cycle) / limit) * 100 : 0;
   const current = detail ? cards.find((c) => c.id === detail) : undefined;
+  const openCard = async (id: string) => { if (await unlock('Unlock to see card details')) setDetail(id); };
+  const openForm = async (edit?: PaymentCard) => { if (await unlock(edit ? 'Unlock to edit this card' : 'Unlock to add a card securely')) setForm({ open: true, edit }); };
 
   return (
     <div className="screen">
-      <AddFab label="Add card" onClick={() => setForm({ open: true })} />
+      <AddFab label="Add card" onClick={() => openForm()} />
       <div className="wash" style={{ ['--wash' as string]: '#c4eedb' }} />
       <header className="topbar">
         <h1>Cards</h1>
         <div className="actions">
-          <CBtn variant="glass" size="lg" icon={<ILock />} label="Lock cards" onClick={onLock} />
+          {vault === 'unlocked' && <CBtn variant="glass" size="lg" icon={<ILock />} label="Lock card details" onClick={lock} />}
         </div>
       </header>
 
@@ -237,7 +221,7 @@ function CardsUnlocked({ onLock }: { onLock: () => void }) {
         )}
 
         {list.length === 0 ? (
-          <Empty icon="💳" title="No cards yet" text="Add your credit and debit cards to track dues and choose them when logging spends." action={<button className="btn primary" onClick={() => setForm({ open: true })}>Add card</button>} />
+          <Empty icon="💳" title="No cards yet" text="Add your credit and debit cards to track dues and choose them when logging spends." action={<button className="btn primary" onClick={() => openForm()}>Add card</button>} />
         ) : (
           <div className="wallet">
             {list.map((c) => {
@@ -246,7 +230,7 @@ function CardsUnlocked({ onLock }: { onLock: () => void }) {
               const owed = c.totalDue ?? 0;
               const over = c.overdue ?? 0;
               return (
-                <button key={c.id} className="card" style={{ textAlign: 'left', padding: 10 }} onClick={() => setDetail(c.id)} aria-label={`${c.bank} ${c.name} ending ${c.last4}`}>
+                <button key={c.id} className="card" style={{ textAlign: 'left', padding: 10 }} onClick={() => openCard(c.id)} aria-label={`${c.bank} ${c.name} ending ${c.last4}`}>
                   <CardVisual c={c} />
                   {c.kind === 'credit' ? (
                     <div className="due-strip">
@@ -277,7 +261,7 @@ function CardsUnlocked({ onLock }: { onLock: () => void }) {
       </div>
 
       {form.open && <CardForm edit={form.edit} onClose={() => setForm({ open: false })} />}
-      {current && <CardDetail c={current} cycle={cycleSpend(current, transactions)} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); setForm({ open: true, edit: current }); }} />}
+      {current && <CardDetail c={current} cycle={cycleSpend(current, transactions)} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); openForm(current); }} />}
     </div>
   );
 }
