@@ -8,9 +8,70 @@ import { Logo, hasLogo } from '../lib/logos';
 import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, AddFab } from '../components/ui';
 import { useVerify } from '../components/Verify';
 import { LogoPicker } from '../components/LogoPicker';
-import { ICalendar, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, ITag, IWallet } from '../components/Icons';
+import { ICalendar, ICopy, IEdit, IExternal, IEye, IEyeOff, IHash, ILock, IPie, IRefresh, ITag, IWallet } from '../components/Icons';
 
 type Filter = 'active' | 'used' | 'archived';
+
+export const WOOHOO_DEFAULT_URL = 'https://www.woohoo.in/balenq';
+const STALE_DAYS = 30;
+/** "Checked today" / "Checked 3 days ago" / "Never checked". */
+export function checkedLabel(g: GiftCard) {
+  if (!g.checkedAt) return 'Never checked';
+  const d = Math.floor((Date.now() - g.checkedAt) / 86_400_000);
+  return d <= 0 ? 'Checked today' : d === 1 ? 'Checked yesterday' : `Checked ${d} days ago`;
+}
+const isStale = (g: GiftCard) => !g.checkedAt || Date.now() - g.checkedAt > STALE_DAYS * 86_400_000;
+
+/** Guided check on Woohoo: copy number → open Woohoo → copy PIN → type what Woohoo shows. Every step is its own tap
+ *  (iOS only allows clipboard writes and new tabs straight from a tap). Nothing is sent anywhere by Fiscus. */
+function WoohooSheet({ g, onClose }: { g: GiftCard; onClose: () => void }) {
+  const { data, saveGiftCard, updateSettings } = useStore();
+  const url = data.settings.woohooUrl || WOOHOO_DEFAULT_URL;
+  const [balance, setBalance] = useState(String(g.balance));
+  const [expiry, setExpiry] = useState(g.expiry);
+  const [step, setStep] = useState(0);
+  const [editUrl, setEditUrl] = useState(false);
+  const [urlDraft, setUrlDraft] = useState(url);
+  const cur = data.settings.currency;
+  const save = async () => {
+    const b = round2(Number(balance.replace(/[^\d.]/g, '')) || 0);
+    await saveGiftCard({ ...g, balance: b, expiry, checkedAt: Date.now() });
+    const diff = round2(b - g.balance);
+    toast('Updated from Woohoo', { detail: diff === 0 && expiry === g.expiry ? 'Balance and expiry match.' : `${money(b, cur)} left${expiry ? ` · expires ${parseISO(expiry).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` });
+    onClose();
+  };
+  const Step = ({ n }: { n: number }) => <span className={`wh-n${step >= n ? ' done' : ''}`}>{step >= n ? '✓' : n}</span>;
+  return (
+    <Sheet open onClose={onClose} title="Check on Woohoo" actions={<SaveBtn onClick={save} />}>
+      <div className="stack-lg">
+        <Group header={`${giftName(g)} · ${checkedLabel(g)}`} footer="Fiscus copies the details to your clipboard and opens Woohoo in a new tab. Nothing is sent from Fiscus.">
+          <button className="cell wh-step" onClick={() => { copyText(g.code.replace(/\s/g, ''), 'Card number copied'); setStep((s) => Math.max(s, 1)); }}>
+            <Step n={1} /><span className="grow">Copy card number</span><ICopy width={18} />
+          </button>
+          <a className="cell wh-step" href={url} target="_blank" rel="noopener noreferrer" onClick={() => setStep((s) => Math.max(s, 2))}>
+            <Step n={2} /><span className="grow">Open Woohoo balance check<div className="st" style={{ marginTop: 1 }}>Paste the number there</div></span><IExternal width={18} />
+          </a>
+          <button className="cell wh-step" disabled={!g.pin} onClick={() => { copyText(g.pin, 'PIN copied'); setStep((s) => Math.max(s, 3)); }}>
+            <Step n={3} /><span className="grow">{g.pin ? 'Copy PIN' : 'No PIN saved for this card'}</span><ICopy width={18} />
+          </button>
+        </Group>
+        <Group header="What Woohoo shows">
+          <FieldRow icon={<IWallet />} tile="#34c759" label="Balance"><input inputMode="decimal" value={balance} onChange={(e) => setBalance(e.target.value)} onFocus={(e) => e.currentTarget.select()} /></FieldRow>
+          <FieldRow icon={<ICalendar />} tile="#ff9500" label="Expiry"><input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></FieldRow>
+        </Group>
+        <button className="btn primary block" onClick={save}>Save balance & expiry</button>
+        {editUrl ? (
+          <Group footer="The page Woohoo uses for balance enquiry. Paste the link from your browser if it changes.">
+            <div className="cell"><input className="grow" value={urlDraft} onChange={(e) => setUrlDraft(e.target.value)} inputMode="url" aria-label="Woohoo balance page link" /></div>
+            <button className="cell tint" onClick={() => { const v = urlDraft.trim(); if (!/^https:\/\//.test(v)) return toast('Use a https:// link', { kind: 'warn' }); updateSettings({ woohooUrl: v === WOOHOO_DEFAULT_URL ? undefined : v }); setEditUrl(false); toast('Woohoo link saved'); }}>Save link</button>
+          </Group>
+        ) : (
+          <button className="link-btn" onClick={() => setEditUrl(true)}>Wrong page? Change the Woohoo link</button>
+        )}
+      </div>
+    </Sheet>
+  );
+}
 
 export function LogoTile({ brand, size }: { brand: string; size?: number }) {
   const { data } = useStore();
@@ -153,6 +214,7 @@ export function GiftCards() {
   );
   const active = giftCards.filter((g) => !g.archived && g.balance > 0);
   const total = active.reduce((a, g) => a + g.balance, 0);
+  const stale = active.filter(isStale).sort((a, b) => (a.checkedAt ?? 0) - (b.checkedAt ?? 0));
   const expiring = active.filter((g) => g.expiry && daysUntil(parseISO(g.expiry)) >= 0 && daysUntil(parseISO(g.expiry)) <= 30).length;
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts, decimals: false });
   const current = detail ? giftCards.find((g) => g.id === detail) : undefined;
@@ -176,6 +238,11 @@ export function GiftCards() {
           <div className="big num">{fmt(total)}</div>
           <div className="foot muted">across {active.length} active card{active.length === 1 ? '' : 's'}</div>
           <ExpiryRunway cards={active.filter((g) => g.expiry)} fmt={fmt} onOpen={setDetail} />
+          {stale.length > 0 && (
+            <button className="wh-nudge" onClick={() => setDetail(stale[0].id)}>
+              <IRefresh width={16} /> <span className="grow"><b>{stale.length} card{stale.length === 1 ? '' : 's'}</b> not checked on Woohoo in {STALE_DAYS} days</span> <span className="tint">Check ›</span>
+            </button>
+          )}
         </div>
 
         <Segmented full value={filter} onChange={setFilter} options={[{ value: 'active', label: 'Active' }, { value: 'used', label: 'Used up' }, { value: 'archived', label: 'Archived' }]} />
@@ -204,6 +271,7 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; 
   const uses = data.transactions.filter((t) => t.giftCards.some((u) => u.giftCardId === g.id));
 
   const { requestUnlock } = useStore();
+  const [woohoo, setWoohoo] = useState(false);
   const ready = async () => (await requestUnlock('Unlock to see gift card codes')) && (await verify());
   const reveal = async () => (show ? setShow(false) : (await ready()) && setShow(true));
   // Read the latest value after unlocking (codes are only in memory while the vault is open).
@@ -236,6 +304,9 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; 
           <NavRow title="Face value" value={money(g.value, cur)} />
           <NavRow title="Used" value={money(Math.max(0, g.value - g.balance), cur)} />
           <NavRow title="Expires" value={g.expiry ? parseISO(g.expiry).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never'} />
+          <button className="cell tint" onClick={async () => { if (await ready()) setWoohoo(true); }}>
+            <IRefresh width={18} /><span className="grow">Check on Woohoo</span><span className={`foot ${isStale(g) ? 'warn' : 'muted'}`}>{checkedLabel(g)}</span>
+          </button>
         </Group>
         {g.notes && <Group header="Notes"><div className="cell" style={{ whiteSpace: 'pre-wrap' }}>{g.notes}</div></Group>}
         {uses.length > 0 && (
@@ -252,6 +323,7 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; 
         <DeleteRow label="Delete gift card" onConfirm={async () => { await deleteGiftCard(g.id); toast('Gift card deleted', { kind: 'info' }); onClose(); }} />
       </div>
       {element}
+      {woohoo && <WoohooSheet g={g} onClose={() => setWoohoo(false)} />}
     </Sheet>
   );
 }
