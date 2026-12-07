@@ -56,7 +56,6 @@ export interface GiftCard {
   code: string;
   pin: string;
   codeTail?: string; // last 4 of the code — public, so cards can be told apart while the vault is locked
-  checkedAt?: number; // last time balance/expiry were confirmed (e.g. on Woohoo)
   value: number; // original face value
   balance: number; // current balance (auto-adjusted by spends)
   expiry: string; // YYYY-MM-DD or ''
@@ -86,8 +85,6 @@ export interface Settings {
   fixedCategories?: string[];
   /** Android app: read bank SMS — 'auto' adds spends straight away, 'review' opens them for a quick check. */
   smsImport?: 'off' | 'auto' | 'review';
-  /** Page used by “Check on Woohoo” (balance & expiry enquiry). */
-  woohooUrl?: string;
   /** Android app: newest SMS timestamp already looked at. */
   smsLastSync?: number;
   autoLockMinutes: number;

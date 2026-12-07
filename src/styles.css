@@ -855,15 +855,3 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 /* Card-face logo slot is sized per logo (see BankMark); the art just fills it. */
 .pc-bank img, .pc-bank svg { height: 100%; width: 100%; max-width: 100%; object-fit: contain; object-position: left center; display: block; }
 .pc-bank svg { aspect-ratio: auto !important; }
-
-/* Woohoo check flow */
-.wh-step { color: var(--label); text-decoration: none; }
-.wh-step:disabled { opacity: .45; }
-.wh-step svg { color: var(--tint); flex: none; }
-.wh-n { flex: none; width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; font: 800 13px var(--display); color: var(--tint); background: color-mix(in srgb, var(--tint) 14%, transparent); }
-.wh-n.done { color: #fff; background: var(--tint); }
-.link-btn { display: block; margin: -6px auto 0; background: none; border: 0; color: var(--tint); font-size: 14px; }
-.foot.warn { color: var(--orange); }
-.wh-nudge { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 9px 12px; border: 0; border-radius: 12px; background: var(--fill); color: var(--label-2); font-size: 13.5px; text-align: left; }
-.wh-nudge b { color: var(--label); font-weight: 600; }
-.wh-nudge .tint { color: var(--tint); font-weight: 600; white-space: nowrap; }
