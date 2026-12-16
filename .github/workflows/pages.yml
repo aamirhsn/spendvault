@@ -35,10 +35,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # The repo's Pages source also publishes the raw branch files ("pages build and
-      # deployment", ~45s). If that lands after us the site serves unbuilt source, i.e. a
-      # blank page. Wait so the real build is always published last.
-      # Permanent fix: Settings → Pages → Source → "GitHub Actions".
-      - run: sleep 75
       - id: deployment
         uses: actions/deploy-pages@v4
