@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, parseISO, todayISO } from '../lib/format';
-import { cardFinishKey, finishFor } from '../lib/finishes';
+import { Logo, hasLogo } from '../lib/logos';
 import { Bars, type Point } from './Charts';
 import { budgetColor } from './Budgets';
-import { CatIcon } from './CatIcon';
 import { IBack, IChevron, IEdit } from './Icons';
+import { Insights, buildInsights } from './Pulse';
 import { CategoryIllustration } from './ReceiptSheet';
 import { TxnRow } from './TxnRow';
 import { UtilMatrix } from './UtilMatrix';
@@ -31,7 +31,7 @@ export function SpendingViewSheet({
 }) {
   const { data } = useStore();
   const nav = useNav();
-  const { transactions: txns, cards, settings, merchants } = data;
+  const { transactions: txns, cards, giftCards, settings, merchants } = data;
   const cur = settings.currency;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, cur, { hide, decimals: false });
@@ -42,22 +42,64 @@ export function SpendingViewSheet({
   const [selDay, setSelDay] = useState(today);
 
   const monthStats = useMemo(() => {
+    const prevMonth = addMonths(selectedMonth, -1);
+    const dom = selectedMonth === monthKey(today) ? Number(today.slice(8, 10)) : 31;
     let month = 0;
+    let lastToDate = 0;
     const byCat = new Map<string, number>();
     for (const t of txns) {
-      if (monthKey(t.date) === selectedMonth) {
+      const mk = monthKey(t.date);
+      if (mk === selectedMonth) {
         month += t.amount;
         byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
+      } else if (mk === prevMonth && Number(t.date.slice(8, 10)) <= dom) {
+        lastToDate += t.amount;
       }
     }
-    return { month, byCat };
-  }, [txns, selectedMonth]);
+    const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
+    return { month, lastToDate, top: cats[0] };
+  }, [txns, selectedMonth, today]);
 
-  const catBudgets = Object.entries(settings.categoryBudgets ?? {})
-    .filter(([, v]) => v > 0)
-    .map(([name, limit]) => ({ name, limit, spent: monthStats.byCat.get(name) ?? 0 }))
-    .sort((a, b) => b.spent / b.limit - a.spent / a.limit);
-  const limitTotal = settings.monthlyBudget || catBudgets.reduce((a, b) => a + b.limit, 0);
+  const catBudgetSum = Object.values(settings.categoryBudgets ?? {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
+  const limitTotal = settings.monthlyBudget || catBudgetSum;
+
+  const dues = useMemo(
+    () =>
+      cards
+        .filter((c) => c.kind === 'credit' && c.dueDay && ((c.totalDue ?? 0) > 0 || (c.overdue ?? 0) > 0))
+        .map((c) => ({ c, due: nextDayOfMonth(c.dueDay!), days: daysUntil(nextDayOfMonth(c.dueDay!)), owed: (c.totalDue ?? 0) + (c.overdue ?? 0) }))
+        .sort((a, b) => (b.c.overdue ?? 0) - (a.c.overdue ?? 0) || a.days - b.days),
+    [cards],
+  );
+
+  const insights = useMemo(
+    () =>
+      buildInsights({
+        txns,
+        giftCards,
+        dues,
+        monthTotal: monthStats.month,
+        lastToDate: monthStats.lastToDate,
+        top: monthStats.top,
+        fmt,
+        go: {
+          cards: () => {
+            onClose();
+            nav.go('cards');
+          },
+          gifts: () => {
+            onClose();
+            nav.go('gifts');
+          },
+          spends: () => {
+            onClose();
+            nav.go('spends');
+          },
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [txns, giftCards, dues, monthStats, hide, cur],
+  );
 
   const monthly = useMemo<Point[]>(() => {
     const totals = new Map<string, number>();
@@ -239,40 +281,11 @@ export function SpendingViewSheet({
           )}
         </section>
 
-        {/* Category budgets if set */}
-        {catBudgets.length > 0 && (
-          <section>
-            <div className="section-label">
-              Category budgets
-              <button type="button" className="link" onClick={onEditBudgets}>
-                Edit <IChevron width={13} />
-              </button>
-            </div>
-            <div className="card">
-              {catBudgets.map((b) => {
-                const p = (b.spent / b.limit) * 100;
-                return (
-                  <div key={b.name} className="cell" style={{ ['--inset' as string]: '68px' }}>
-                    <CatIcon name={b.name} size={40} />
-                    <span className="grow">
-                      <div className="t ellipsis" style={{ fontWeight: 500 }}>{b.name}</div>
-                      <div className="bud-prog">
-                        <div className="bar">
-                          <div style={{ width: `${Math.min(100, Math.max(p, p > 0 ? 3 : 0))}%`, background: budgetColor(p) }} />
-                        </div>
-                        <span style={{ color: p > 100 ? 'var(--red)' : undefined }}>{p.toFixed(0)}%</span>
-                      </div>
-                    </span>
-                    <span className="amt-col">
-                      <div className="a" style={{ color: b.limit - b.spent < 0 ? 'var(--red)' : undefined }}>{fmt(Math.abs(b.limit - b.spent))}</div>
-                      <div className="b">{b.limit - b.spent >= 0 ? `left of ${fmt(b.limit)}` : `over ${fmt(b.limit)}`}</div>
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
+        {/* Insights */}
+        <section>
+          <div className="section-label">Insights</div>
+          <Insights items={insights} />
+        </section>
 
         {/* 6-month trend */}
         <section>
@@ -289,7 +302,7 @@ export function SpendingViewSheet({
 export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data } = useStore();
   const nav = useNav();
-  const { cards, transactions: txns, settings, merchants } = data;
+  const { cards, transactions: txns, settings, merchants, logos } = data;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, settings.currency, { hide, decimals: false });
   const curMonth = monthKey(todayISO());
@@ -319,6 +332,14 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
   const openCards = () => {
     onClose();
     nav.go('cards');
+  };
+
+  const renderCardLogo = () => {
+    if (!activeCard) return null;
+    const { c } = activeCard;
+    if (hasLogo(c.bank, logos)) return <Logo name={c.bank} preferMark />;
+    if (c.network && c.network !== 'Other' && hasLogo(c.network, logos)) return <Logo name={c.network} />;
+    return <span className="rhythm-logo-text">{(c.bank || c.name).slice(0, 4).toUpperCase()}</span>;
   };
 
   return (
@@ -354,18 +375,9 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
                   </div>
                 </div>
 
-                {/* Mini card visual matching selected card finish */}
-                <div
-                  key={activeCard.c.id}
-                  className="rhythm-card-mini rhythm-art"
-                  style={{
-                    background: finishFor(cardFinishKey(activeCard.c)).bg,
-                    color: finishFor(cardFinishKey(activeCard.c)).ink,
-                  }}
-                  aria-hidden="true"
-                >
-                  <span className="rcm-top">{activeCard.c.bank.slice(0, 6)}</span>
-                  <span className="rcm-bot">••{activeCard.c.last4}</span>
+                {/* Card bank/network logo only at top right */}
+                <div key={activeCard.c.id} className="rhythm-bank-logo rhythm-art" aria-hidden="true">
+                  {renderCardLogo()}
                 </div>
               </div>
 

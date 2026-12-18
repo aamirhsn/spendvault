@@ -167,7 +167,7 @@ export function GiftCards() {
       </header>
 
       <div className="stack-lg">
-        <div className="sv-hero-card sv-hero-mint gift-hero anim-rise d1">
+        <div className="sv-hero-card sv-hero-rose gift-hero anim-rise d1">
           <div className="row between">
             <span className="label-xs">Available balance</span>
             {expiring > 0 && <span className="pill warn">{expiring} expiring soon</span>}

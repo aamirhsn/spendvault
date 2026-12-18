@@ -2,12 +2,11 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, todayISO } from '../lib/format';
-import { SERIES, SERIES_OTHER, categoryIcon } from '../lib/categories';
-import { Bars, Donut, type Point } from '../components/Charts';
-import { BudgetsSheet } from '../components/Budgets';
+import { Bars, type Point } from '../components/Charts';
+import { BudgetsSheet, budgetColor } from '../components/Budgets';
+import { CatIcon } from '../components/CatIcon';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
-import { IChevron, IEye, IEyeOff, IFace, IMessage, ISettings } from '../components/Icons';
-import { Insights, buildInsights } from '../components/Pulse';
+import { IChevron, IEye, IEyeOff, IFace, IMessage, IPie, ISettings } from '../components/Icons';
 import { CBtn, NavRow, bioName } from '../components/ui';
 
 function cycleSpend(
@@ -56,10 +55,29 @@ const ArrowUpRight = () => (
   </svg>
 );
 
+/** Fiscus PWA app icon (matches public/icon.svg). */
+function FiscusLogo() {
+  return (
+    <span className="sv-brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 1024 1024" width="38" height="38">
+        <defs>
+          <linearGradient id="sv-c1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ff7a59" /><stop offset="1" stopColor="#ff4d6d" /></linearGradient>
+          <linearGradient id="sv-c2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffa24c" /><stop offset="1" stopColor="#ff7a59" /></linearGradient>
+          <linearGradient id="sv-c3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffc94a" /><stop offset="1" stopColor="#ffa24c" /></linearGradient>
+        </defs>
+        <rect width="1024" height="1024" rx="240" fill="#fff4ea" />
+        <rect x="270" y="250" width="490" height="150" rx="75" fill="url(#sv-c1)" />
+        <rect x="270" y="440" width="380" height="150" rx="75" fill="url(#sv-c2)" />
+        <rect x="270" y="630" width="170" height="150" rx="75" fill="url(#sv-c3)" />
+      </svg>
+    </span>
+  );
+}
+
 export function Home() {
   const { data, biometricEnabled, vault, requestUnlock, updateSettings } = useStore();
   const nav = useNav();
-  const { transactions: txns, cards, giftCards, settings } = data;
+  const { transactions: txns, cards, settings } = data;
   const cur = settings.currency;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, cur, { hide, decimals: false });
@@ -74,28 +92,18 @@ export function Home() {
   const [duesOpen, setDuesOpen] = useState(false);
 
   const monthStats = useMemo(() => {
-    const prevMonth = addMonths(selectedMonth, -1);
-    const dom = selectedMonth === currentMonth ? Number(today.slice(8, 10)) : 31;
     let month = 0;
-    let lastToDate = 0;
     let count = 0;
     const byCat = new Map<string, number>();
     for (const t of txns) {
-      const mk = monthKey(t.date);
-      if (mk === selectedMonth) {
+      if (monthKey(t.date) === selectedMonth) {
         month += t.amount;
         count++;
         byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
-      } else if (mk === prevMonth && Number(t.date.slice(8, 10)) <= dom) {
-        lastToDate += t.amount;
       }
     }
-    const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
-    const slices = cats.slice(0, 4).map(([label, value], i) => ({ label, value, color: SERIES[i], icon: categoryIcon(label) }));
-    const rest = cats.slice(4).reduce((a, [, v]) => a + v, 0);
-    if (rest > 0) slices.push({ label: 'Other', value: rest, color: SERIES_OTHER, icon: '📦' });
-    return { month, lastToDate, count, byCat, top: cats[0], slices };
-  }, [txns, selectedMonth, currentMonth, today]);
+    return { month, count, byCat };
+  }, [txns, selectedMonth]);
 
   const monthly = useMemo<Point[]>(() => {
     const totals = new Map<string, number>();
@@ -109,40 +117,14 @@ export function Home() {
   const spark = useMemo(() => buildSparkPoints(monthly.map((m) => m.value)), [monthly]);
 
   const budget = settings.monthlyBudget;
-  const catBudgetSum = Object.values(settings.categoryBudgets ?? {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
-  const limitTotal = budget || catBudgetSum;
+  const catBudgets = Object.entries(settings.categoryBudgets ?? {})
+    .filter(([, v]) => v > 0)
+    .map(([name, limit]) => ({ name, limit, spent: monthStats.byCat.get(name) ?? 0 }))
+    .sort((a, b) => b.spent / b.limit - a.spent / a.limit);
+  const limitTotal = budget || catBudgets.reduce((a, b) => a + b.limit, 0);
   const hasBudget = limitTotal > 0;
   const remaining = limitTotal - monthStats.month;
   const budgetPct = hasBudget ? Math.round((monthStats.month / limitTotal) * 100) : 0;
-
-  const duesList = useMemo(
-    () =>
-      cards
-        .filter((c) => c.kind === 'credit' && c.dueDay && ((c.totalDue ?? 0) > 0 || (c.overdue ?? 0) > 0))
-        .map((c) => ({ c, due: nextDayOfMonth(c.dueDay!), days: daysUntil(nextDayOfMonth(c.dueDay!)), owed: (c.totalDue ?? 0) + (c.overdue ?? 0) }))
-        .sort((a, b) => (b.c.overdue ?? 0) - (a.c.overdue ?? 0) || a.days - b.days),
-    [cards],
-  );
-
-  const insights = useMemo(
-    () =>
-      buildInsights({
-        txns,
-        giftCards,
-        dues: duesList,
-        monthTotal: monthStats.month,
-        lastToDate: monthStats.lastToDate,
-        top: monthStats.top,
-        fmt,
-        go: {
-          cards: () => nav.go('cards'),
-          gifts: () => nav.go('gifts'),
-          spends: () => nav.go('spends'),
-        },
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [txns, giftCards, duesList, monthStats, hide, cur],
-  );
 
   // Card dues & credit utilisation summary
   const creditSummary = useMemo(() => {
@@ -181,12 +163,7 @@ export function Home() {
       {/* Fiscus Topbar */}
       <header className="sv-topbar anim-rise">
         <div className="sv-brand">
-          <span className="sv-brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
-              <path d="M5 13c0-5 4-8 9-8 1.5 0 3 .4 4 1-.3 5-3.6 9-8.5 9-1.8 0-3.3-.6-4.5-2z" fill="#9cf07c" />
-              <path d="M12 19c3.5 0 6.5-2.5 7-6-2.5-.5-5.5.8-7 3.5V19z" fill="#35c47c" />
-            </svg>
-          </span>
+          <FiscusLogo />
           <span className="sv-brand-name">Fiscus</span>
         </div>
         <div className="actions">
@@ -195,9 +172,9 @@ export function Home() {
         </div>
       </header>
 
-      {/* Clear, prominent Hi greeting */}
+      {/* Greeting (subordinate to Fiscus header) */}
       <div className="sv-greet anim-rise">
-        <h1>Hi{settings.displayName ? `, ${settings.displayName}` : ' there'}</h1>
+        <h2>Hi{settings.displayName ? `, ${settings.displayName}` : ' there'}</h2>
         <p>{todayFormatted}</p>
       </div>
 
@@ -301,15 +278,9 @@ export function Home() {
           </button>
         </div>
 
-        {/* INSIGHTS (Moved to Home below Spending & Card Dues) */}
-        <section className="anim-rise d2">
-          <div className="section-label">Insights</div>
-          <Insights items={insights} />
-        </section>
-
         {/* Vault Security Nudge */}
         {vault === 'none' && (data.cards.length > 0 || data.giftCards.length > 0) && (
-          <div className="group anim-rise d3">
+          <div className="group anim-rise d2">
             <NavRow
               icon={<IFace />}
               iconBg="var(--tint)"
@@ -320,7 +291,7 @@ export function Home() {
           </div>
         )}
         {vault !== 'none' && !biometricEnabled && (
-          <div className="group anim-rise d3">
+          <div className="group anim-rise d2">
             <NavRow
               icon={<IFace />}
               iconBg="var(--tint)"
@@ -331,22 +302,47 @@ export function Home() {
           </div>
         )}
 
-        {/* SPENDING CATEGORIES PIE / DONUT CHART */}
+        {/* CATEGORY BUDGETS (moved from Spending view to Home) */}
         <section className="anim-rise d3">
           <div className="section-label">
-            <span>Spending categories</span>
-            <button type="button" className="link" onClick={() => nav.go('spends')}>
-              Spends <IChevron width={13} />
+            <span>Budgets</span>
+            <button type="button" className="link" onClick={() => setBudgets(true)}>
+              {limitTotal ? 'Edit' : 'Set up'} <IChevron width={13} />
             </button>
           </div>
-          {monthStats.slices.length > 0 ? (
-            <div className="card pad">
-              <Donut slices={monthStats.slices} format={fmt} centerLabel={monthLabel(selectedMonth, true)} size={146} />
+          {catBudgets.length ? (
+            <div className="card">
+              {catBudgets.map((b) => {
+                const p = (b.spent / b.limit) * 100;
+                return (
+                  <div key={b.name} className="cell" style={{ ['--inset' as string]: '68px' }}>
+                    <CatIcon name={b.name} size={40} />
+                    <span className="grow">
+                      <div className="t ellipsis" style={{ fontWeight: 500 }}>{b.name}</div>
+                      <div className="bud-prog">
+                        <div className="bar">
+                          <div style={{ width: `${Math.min(100, Math.max(p, p > 0 ? 3 : 0))}%`, background: budgetColor(p) }} />
+                        </div>
+                        <span style={{ color: p > 100 ? 'var(--red)' : undefined }}>{p.toFixed(0)}%</span>
+                      </div>
+                    </span>
+                    <span className="amt-col">
+                      <div className="a" style={{ color: b.limit - b.spent < 0 ? 'var(--red)' : undefined }}>{fmt(Math.abs(b.limit - b.spent))}</div>
+                      <div className="b">{b.limit - b.spent >= 0 ? `left of ${fmt(b.limit)}` : `over ${fmt(b.limit)}`}</div>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           ) : (
-            <div className="card pad center" style={{ padding: '24px 18px' }}>
-              <div style={{ fontWeight: 700, fontSize: 16 }}>No spends in {monthLabel(selectedMonth)}</div>
-              <div className="foot muted" style={{ marginTop: 4 }}>Tap + below to log your first spend and see category breakdowns.</div>
+            <div className="group">
+              <NavRow
+                icon={<IPie />}
+                iconBg="var(--tint)"
+                title={limitTotal ? 'Add category budgets' : 'Set monthly budgets'}
+                subtitle={limitTotal ? 'Track Food, Fuel, Shopping… separately' : 'Overall and per category — Food, Fuel, Shopping…'}
+                onClick={() => setBudgets(true)}
+              />
             </div>
           )}
         </section>

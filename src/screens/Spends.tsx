@@ -47,7 +47,7 @@ export function Spends() {
 
       <div className="stack-lg">
         {/* Sky-blue Pastel Hero Card matching Home's Spending Bento */}
-        <div className="sv-hero-card sv-hero-blue anim-rise d1">
+        <div className="sv-hero-card sv-hero-blue center anim-rise d1">
           <div className="sv-hero-pager">
             <button
               type="button"

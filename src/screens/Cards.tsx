@@ -199,7 +199,7 @@ export function Cards() {
 
       <div className="stack-lg">
         {credit.length > 0 && (
-          <div className="sv-hero-card sv-hero-peach anim-rise d1">
+          <div className="sv-hero-card sv-hero-indigo anim-rise d1">
             <div className="row between">
               <span className="label-xs">Total outstanding</span>
               {overdue > 0 && <span className="pill bad">{fmt(overdue)} overdue</span>}
