@@ -1,22 +1,54 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
+import { CATEGORIES } from '../lib/categories';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, parseISO, todayISO } from '../lib/format';
 import { Logo, hasLogo } from '../lib/logos';
 import { Bars, type Point } from './Charts';
-import { budgetColor } from './Budgets';
+import { budgetColor, fixedCats } from './Budgets';
+import { categoryColor } from './CatIcon';
 import { IBack, IChevron, IEdit } from './Icons';
-import { Insights, buildInsights } from './Pulse';
 import { CategoryIllustration } from './ReceiptSheet';
+import { TickSlider } from './TickSlider';
 import { TxnRow } from './TxnRow';
 import { UtilMatrix } from './UtilMatrix';
-import { Empty, Sheet } from './ui';
+import { Empty, Sheet, Toggle, toast } from './ui';
 
 const addDaysISO = (iso: string, delta: number) => {
   const d = parseISO(iso);
   d.setDate(d.getDate() + delta);
   return todayISO(d);
 };
+
+const POCKET_THEMES: Record<string, { bg: string; darkBg: string; ink: string; accent: string }> = {
+  'Food & Dining': { bg: '#ffe5be', darkBg: '#463218', ink: '#3b240c', accent: '#ea6f35' },
+  Groceries: { bg: '#d2ebd9', darkBg: '#1c3e29', ink: '#12311f', accent: '#1fb36b' },
+  Shopping: { bg: '#fcdce6', darkBg: '#492030', ink: '#421626', accent: '#ec4899' },
+  Travel: { bg: '#d4e7fc', darkBg: '#183352', ink: '#122a4a', accent: '#2a7de1' },
+  Fuel: { bg: '#ffe0db', darkBg: '#4a231e', ink: '#421712', accent: '#ef4444' },
+  'Bills & Utilities': { bg: '#fef0c7', darkBg: '#443714', ink: '#3d2f0a', accent: '#d97706' },
+  Entertainment: { bg: '#fff1b8', darkBg: '#443b15', ink: '#3a3008', accent: '#8b5cf6' },
+  Subscriptions: { bg: '#dfe3ff', darkBg: '#232852', ink: '#1c214a', accent: '#6366f1' },
+  Health: { bg: '#ffdce4', darkBg: '#4a1f2b', ink: '#421320', accent: '#f43f5e' },
+  'Personal Care': { bg: '#f8dcff', darkBg: '#42204a', ink: '#3a1542', accent: '#d946ef' },
+  Education: { bg: '#d4efff', darkBg: '#18384a', ink: '#102e40', accent: '#0ea5e9' },
+  Rent: { bg: '#d2f4ee', darkBg: '#184039', ink: '#0f332d', accent: '#14b8a6' },
+  Investments: { bg: '#d3f4e2', darkBg: '#1a3f2c', ink: '#113322', accent: '#0f9d58' },
+  'EMI & Loans': { bg: '#e4e8ee', darkBg: '#2a303a', ink: '#1e242e', accent: '#64748b' },
+  'Gifts & Donations': { bg: '#ffdbe3', darkBg: '#4a1f29', ink: '#42141e', accent: '#e11d48' },
+  Transfers: { bg: '#d5f3ef', darkBg: '#183f3a', ink: '#10332e', accent: '#0d9488' },
+  Other: { bg: '#ffd8c2', darkBg: '#492a1b', ink: '#361e14', accent: '#f97316' },
+};
+
+const CORE_POCKETS = ['Food & Dining', 'Groceries', 'Shopping', 'Travel', 'Bills & Utilities', 'Entertainment'];
+
+function niceSliderMax(current: number, monthlyBudget: number) {
+  const base = Math.max(20000, current * 2, monthlyBudget || 0);
+  if (base <= 25000) return 25000;
+  if (base <= 50000) return 50000;
+  if (base <= 100000) return 100000;
+  return Math.ceil(base / 50000) * 50000;
+}
 
 export function SpendingViewSheet({
   open,
@@ -29,9 +61,9 @@ export function SpendingViewSheet({
   selectedMonth: string;
   onEditBudgets: () => void;
 }) {
-  const { data } = useStore();
+  const { data, updateSettings } = useStore();
   const nav = useNav();
-  const { transactions: txns, cards, giftCards, settings, merchants } = data;
+  const { transactions: txns, cards, settings, merchants } = data;
   const cur = settings.currency;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, cur, { hide, decimals: false });
@@ -40,66 +72,37 @@ export function SpendingViewSheet({
   const today = todayISO();
   const [weekOffset, setWeekOffset] = useState(0);
   const [selDay, setSelDay] = useState(today);
+  const [showAllPockets, setShowAllPockets] = useState(false);
+  const [editCat, setEditCat] = useState<string | null>(null);
+  const [draftLimit, setDraftLimit] = useState(0);
+  const [justSavedCat, setJustSavedCat] = useState<string | null>(null);
 
   const monthStats = useMemo(() => {
-    const prevMonth = addMonths(selectedMonth, -1);
-    const dom = selectedMonth === monthKey(today) ? Number(today.slice(8, 10)) : 31;
     let month = 0;
-    let lastToDate = 0;
     const byCat = new Map<string, number>();
     for (const t of txns) {
-      const mk = monthKey(t.date);
-      if (mk === selectedMonth) {
+      if (monthKey(t.date) === selectedMonth) {
         month += t.amount;
         byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
-      } else if (mk === prevMonth && Number(t.date.slice(8, 10)) <= dom) {
-        lastToDate += t.amount;
       }
     }
-    const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
-    return { month, lastToDate, top: cats[0] };
-  }, [txns, selectedMonth, today]);
+    return { month, byCat };
+  }, [txns, selectedMonth]);
 
-  const catBudgetSum = Object.values(settings.categoryBudgets ?? {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
-  const limitTotal = settings.monthlyBudget || catBudgetSum;
+  const catBudgets = settings.categoryBudgets ?? {};
+  const sumCats = Object.values(catBudgets).reduce((a, v) => a + (v || 0), 0);
+  const limitTotal = settings.monthlyBudget || sumCats;
+  const fixed = fixedCats(settings);
 
-  const dues = useMemo(
-    () =>
-      cards
-        .filter((c) => c.kind === 'credit' && c.dueDay && ((c.totalDue ?? 0) > 0 || (c.overdue ?? 0) > 0))
-        .map((c) => ({ c, due: nextDayOfMonth(c.dueDay!), days: daysUntil(nextDayOfMonth(c.dueDay!)), owed: (c.totalDue ?? 0) + (c.overdue ?? 0) }))
-        .sort((a, b) => (b.c.overdue ?? 0) - (a.c.overdue ?? 0) || a.days - b.days),
-    [cards],
-  );
-
-  const insights = useMemo(
-    () =>
-      buildInsights({
-        txns,
-        giftCards,
-        dues,
-        monthTotal: monthStats.month,
-        lastToDate: monthStats.lastToDate,
-        top: monthStats.top,
-        fmt,
-        go: {
-          cards: () => {
-            onClose();
-            nav.go('cards');
-          },
-          gifts: () => {
-            onClose();
-            nav.go('gifts');
-          },
-          spends: () => {
-            onClose();
-            nav.go('spends');
-          },
-        },
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [txns, giftCards, dues, monthStats, hide, cur],
-  );
+  const pocketCategories = useMemo(() => {
+    if (showAllPockets) return CATEGORIES.map((c) => c.name);
+    const active = new Set<string>([
+      ...Object.keys(catBudgets).filter((k) => (catBudgets[k] ?? 0) > 0),
+      ...monthStats.byCat.keys(),
+      ...CORE_POCKETS,
+    ]);
+    return CATEGORIES.map((c) => c.name).filter((n) => active.has(n));
+  }, [showAllPockets, catBudgets, monthStats.byCat]);
 
   const monthly = useMemo<Point[]>(() => {
     const totals = new Map<string, number>();
@@ -144,6 +147,146 @@ export function SpendingViewSheet({
   const monthPct = monthStats.month > 0 ? Math.round((activeDay.total / monthStats.month) * 100) : 0;
   const remaining = limitTotal - monthStats.month;
 
+  const openEditor = (catName: string) => {
+    setEditCat(catName);
+    setDraftLimit(catBudgets[catName] ?? 0);
+  };
+
+  const toggleFixed = (name: string) => {
+    const next = new Set(fixed);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    updateSettings({ fixedCategories: CATEGORIES.map((c) => c.name).filter((n) => next.has(n)) });
+  };
+
+  const saveEditor = async () => {
+    if (!editCat) return;
+    const next = { ...catBudgets };
+    if (draftLimit > 0) next[editCat] = draftLimit;
+    else delete next[editCat];
+    await updateSettings({ categoryBudgets: next });
+    const saved = editCat;
+    setEditCat(null);
+    setJustSavedCat(saved);
+    window.setTimeout(() => setJustSavedCat(null), 900);
+    toast(`${saved} budget updated`);
+  };
+
+  if (editCat) {
+    const theme = POCKET_THEMES[editCat] ?? POCKET_THEMES.Other;
+    const oldLimit = catBudgets[editCat] ?? 0;
+    const delta = draftLimit - oldLimit;
+    const spent = monthStats.byCat.get(editCat) ?? 0;
+    const sliderMax = niceSliderMax(Math.max(oldLimit, draftLimit), settings.monthlyBudget);
+    const step = sliderMax >= 100000 ? 1000 : 500;
+    const isFix = fixed.has(editCat);
+
+    return (
+      <Sheet
+        open={open}
+        onClose={() => {
+          setEditCat(null);
+          onClose();
+        }}
+        title={
+          <span className="pocket-ed-title">
+            <button type="button" className="pocket-ed-back" onClick={() => setEditCat(null)}>
+              <IBack width={15} />
+            </button>
+            <span>Edit budget</span>
+          </span>
+        }
+      >
+        <div className="stack-lg pocket-editor">
+          {/* Expanded Pastel Hero Card */}
+          <div
+            className="pocket-hero"
+            style={{
+              ['--pk-bg' as string]: theme.bg,
+              ['--pk-dark' as string]: theme.darkBg,
+              ['--pk-ink' as string]: theme.ink,
+            }}
+          >
+            <div className="pocket-hero-left">
+              <div className="pocket-hero-name">{editCat}</div>
+              <div className="pocket-hero-sub">Monthly limit</div>
+              <div className="pocket-hero-amt num">{draftLimit > 0 ? fmt(draftLimit) : fmt(0)}</div>
+            </div>
+            <div className="pocket-hero-art">
+              <CategoryIllustration category={editCat} size={78} />
+            </div>
+          </div>
+
+          {/* Tick-Bar Slider */}
+          <div className="pocket-slider-box">
+            <div className="row between" style={{ marginBottom: 10 }}>
+              <span style={{ fontWeight: 700, fontSize: 15 }}>Monthly limit</span>
+              {delta !== 0 ? (
+                <span className={`pocket-delta num ${delta > 0 ? 'pos' : 'warn'}`}>
+                  {delta > 0 ? `+${fmt(delta)}` : `−${fmt(Math.abs(delta))}`}
+                </span>
+              ) : (
+                <span className="foot muted">Drag slider</span>
+              )}
+            </div>
+
+            <TickSlider
+              value={draftLimit}
+              min={0}
+              max={sliderMax}
+              step={step}
+              accent={theme.accent || categoryColor(editCat)}
+              formatLabel={fmtC}
+              onChange={setDraftLimit}
+              ariaLabel={`${editCat} monthly budget`}
+            />
+
+            <div className="pocket-presets">
+              {[0, Math.round(sliderMax * 0.1), Math.round(sliderMax * 0.2), Math.round(sliderMax * 0.4)].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`pocket-preset ${draftLimit === preset ? 'on' : ''}`}
+                  onClick={() => setDraftLimit(preset)}
+                >
+                  {preset === 0 ? 'No limit' : fmtC(preset)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Supporting info rows (matching Edit pocket screen) */}
+          <div className="group">
+            <div className="cell">
+              <span className="grow">
+                <div className="t" style={{ fontWeight: 600 }}>Spent in {monthLabel(selectedMonth, true)}</div>
+                <div className="st">
+                  {draftLimit > 0
+                    ? draftLimit - spent >= 0
+                      ? `${fmt(draftLimit - spent)} remaining`
+                      : `${fmt(spent - draftLimit)} over limit`
+                    : 'No category limit set'}
+                </div>
+              </span>
+              <span className="amt num">{fmt(spent)}</span>
+            </div>
+            <div className="cell">
+              <span className="grow">
+                <div className="t" style={{ fontWeight: 600 }}>Fixed monthly cost</div>
+                <div className="st">Set aside first in daily safe-to-spend</div>
+              </span>
+              <Toggle on={isFix} onChange={() => toggleFixed(editCat)} label={`Fixed monthly cost for ${editCat}`} />
+            </div>
+          </div>
+
+          <button type="button" className="rcpt-done-btn" onClick={saveEditor}>
+            Save changes →
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet
       open={open}
@@ -151,7 +294,7 @@ export function SpendingViewSheet({
       title="Spending"
       actions={
         <button type="button" className="textbtn bold" onClick={onEditBudgets}>
-          {limitTotal ? 'Budgets' : 'Set budget'}
+          {limitTotal ? 'All limits' : 'Set total'}
         </button>
       }
     >
@@ -255,6 +398,59 @@ export function SpendingViewSheet({
           )}
         </div>
 
+        {/* Mintday Pockets Grid: Category Budgets */}
+        <section>
+          <div className="section-label">
+            <span>Category budgets</span>
+            <button type="button" className="link" onClick={() => setShowAllPockets((v) => !v)}>
+              {showAllPockets ? 'Show fewer' : 'All categories'} <IChevron width={13} />
+            </button>
+          </div>
+
+          <div className="pocket-grid">
+            {pocketCategories.map((name) => {
+              const theme = POCKET_THEMES[name] ?? POCKET_THEMES.Other;
+              const limit = catBudgets[name] ?? 0;
+              const spent = monthStats.byCat.get(name) ?? 0;
+              const pct = limit > 0 ? Math.min(100, (spent / limit) * 100) : 0;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  className={`pocket-card ${justSavedCat === name ? 'saved-pop' : ''}`}
+                  style={{
+                    ['--pk-bg' as string]: theme.bg,
+                    ['--pk-dark' as string]: theme.darkBg,
+                    ['--pk-ink' as string]: theme.ink,
+                    ['--pk-acc' as string]: theme.accent,
+                  }}
+                  onClick={() => openEditor(name)}
+                >
+                  <div className="pocket-card-top">
+                    <span className="ellipsis">{name}</span>
+                    <span className="pocket-arrow" aria-hidden="true">↗</span>
+                  </div>
+
+                  <div className="pocket-card-mid">
+                    <div className="pocket-card-amt num">{limit > 0 ? fmtC(limit) : 'Set limit'}</div>
+                    <div className="pocket-card-spent num">{spent > 0 ? `${fmtC(spent)} spent` : 'Tap to adjust'}</div>
+                  </div>
+
+                  <div className="pocket-card-art">
+                    <CategoryIllustration category={name} size={46} />
+                  </div>
+
+                  {limit > 0 && (
+                    <div className="pocket-card-bar">
+                      <div style={{ width: `${pct}%`, background: spent > limit ? 'var(--red)' : theme.accent }} />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Day purchases */}
         <section>
           <div className="section-label">
@@ -279,12 +475,6 @@ export function SpendingViewSheet({
           ) : (
             <div className="card pad foot muted center">No purchases logged on this day.</div>
           )}
-        </section>
-
-        {/* Insights */}
-        <section>
-          <div className="section-label">Insights</div>
-          <Insights items={insights} />
         </section>
 
         {/* 6-month trend */}
@@ -356,7 +546,6 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
       <div className="stack-lg">
         {activeCard ? (
           <>
-            {/* CARD RHYTHM PEACH GRAPH (Interactive per-card bars) */}
             <div className="rhythm-card rhythm-peach">
               <div className="rhythm-head">
                 <div>
@@ -375,7 +564,6 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
                   </div>
                 </div>
 
-                {/* Card bank/network logo only at top right */}
                 <div key={activeCard.c.id} className="rhythm-bank-logo rhythm-art" aria-hidden="true">
                   {renderCardLogo()}
                 </div>
@@ -411,7 +599,6 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
               </div>
             </div>
 
-            {/* Selected Card's Monthly Spends */}
             <section>
               <div className="section-label">
                 <span>
@@ -443,7 +630,6 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
               )}
             </section>
 
-            {/* Card Utilisation Matrix */}
             <section>
               <div className="section-label">
                 Card utilisation

@@ -3,10 +3,9 @@ import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, todayISO } from '../lib/format';
 import { Bars, type Point } from '../components/Charts';
-import { BudgetsSheet, budgetColor } from '../components/Budgets';
-import { CatIcon } from '../components/CatIcon';
+import { BudgetsSheet } from '../components/Budgets';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
-import { IChevron, IEye, IEyeOff, IFace, IMessage, IPie, ISettings } from '../components/Icons';
+import { IChevron, IEye, IEyeOff, IFace, IMessage, ISettings } from '../components/Icons';
 import { CBtn, NavRow, bioName } from '../components/ui';
 
 function cycleSpend(
@@ -94,15 +93,13 @@ export function Home() {
   const monthStats = useMemo(() => {
     let month = 0;
     let count = 0;
-    const byCat = new Map<string, number>();
     for (const t of txns) {
       if (monthKey(t.date) === selectedMonth) {
         month += t.amount;
         count++;
-        byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
       }
     }
-    return { month, count, byCat };
+    return { month, count };
   }, [txns, selectedMonth]);
 
   const monthly = useMemo<Point[]>(() => {
@@ -117,11 +114,8 @@ export function Home() {
   const spark = useMemo(() => buildSparkPoints(monthly.map((m) => m.value)), [monthly]);
 
   const budget = settings.monthlyBudget;
-  const catBudgets = Object.entries(settings.categoryBudgets ?? {})
-    .filter(([, v]) => v > 0)
-    .map(([name, limit]) => ({ name, limit, spent: monthStats.byCat.get(name) ?? 0 }))
-    .sort((a, b) => b.spent / b.limit - a.spent / a.limit);
-  const limitTotal = budget || catBudgets.reduce((a, b) => a + b.limit, 0);
+  const catBudgetSum = Object.values(settings.categoryBudgets ?? {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
+  const limitTotal = budget || catBudgetSum;
   const hasBudget = limitTotal > 0;
   const remaining = limitTotal - monthStats.month;
   const budgetPct = hasBudget ? Math.round((monthStats.month / limitTotal) * 100) : 0;
@@ -302,57 +296,12 @@ export function Home() {
           </div>
         )}
 
-        {/* CATEGORY BUDGETS (moved from Spending view to Home) */}
-        <section className="anim-rise d3">
-          <div className="section-label">
-            <span>Budgets</span>
-            <button type="button" className="link" onClick={() => setBudgets(true)}>
-              {limitTotal ? 'Edit' : 'Set up'} <IChevron width={13} />
-            </button>
-          </div>
-          {catBudgets.length ? (
-            <div className="card">
-              {catBudgets.map((b) => {
-                const p = (b.spent / b.limit) * 100;
-                return (
-                  <div key={b.name} className="cell" style={{ ['--inset' as string]: '68px' }}>
-                    <CatIcon name={b.name} size={40} />
-                    <span className="grow">
-                      <div className="t ellipsis" style={{ fontWeight: 500 }}>{b.name}</div>
-                      <div className="bud-prog">
-                        <div className="bar">
-                          <div style={{ width: `${Math.min(100, Math.max(p, p > 0 ? 3 : 0))}%`, background: budgetColor(p) }} />
-                        </div>
-                        <span style={{ color: p > 100 ? 'var(--red)' : undefined }}>{p.toFixed(0)}%</span>
-                      </div>
-                    </span>
-                    <span className="amt-col">
-                      <div className="a" style={{ color: b.limit - b.spent < 0 ? 'var(--red)' : undefined }}>{fmt(Math.abs(b.limit - b.spent))}</div>
-                      <div className="b">{b.limit - b.spent >= 0 ? `left of ${fmt(b.limit)}` : `over ${fmt(b.limit)}`}</div>
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="group">
-              <NavRow
-                icon={<IPie />}
-                iconBg="var(--tint)"
-                title={limitTotal ? 'Add category budgets' : 'Set monthly budgets'}
-                subtitle={limitTotal ? 'Track Food, Fuel, Shopping… separately' : 'Overall and per category — Food, Fuel, Shopping…'}
-                onClick={() => setBudgets(true)}
-              />
-            </div>
-          )}
-        </section>
-
         {/* 6-MONTH SPENDING GRAPH */}
         <section className="anim-rise d3">
           <div className="section-label">
             <span>Last 6 months</span>
             <button type="button" className="link" onClick={() => setSpendingOpen(true)}>
-              Daily rhythm <IChevron width={13} />
+              Daily rhythm &amp; budgets <IChevron width={13} />
             </button>
           </div>
           <div className="card pad" style={{ paddingTop: 26 }}>

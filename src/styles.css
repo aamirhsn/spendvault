@@ -1635,3 +1635,275 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   opacity: 0.76;
   margin-top: 3px;
 }
+
+/* ---- Mintday Pockets (Category Budget Cards) & Tick-Bar Sliders ---- */
+.pocket-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+}
+.pocket-card {
+  position: relative;
+  border-radius: 22px;
+  padding: 14px 14px 13px;
+  min-height: 118px;
+  text-align: left;
+  background: var(--pk-bg, #ffe5be);
+  color: var(--pk-ink, #13201b);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  transition: transform 0.25s var(--spring), box-shadow 0.25s ease;
+}
+.pocket-card:active { transform: scale(0.96); }
+.pocket-card.saved-pop {
+  animation: svRcptPop 0.45s var(--spring) both;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.22);
+}
+:root[data-theme='dark'] .pocket-card {
+  background: var(--pk-dark, #362816);
+  color: #f4f6f4;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+.pocket-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 700;
+  position: relative;
+  z-index: 1;
+}
+.pocket-arrow {
+  font-size: 13px;
+  opacity: 0.72;
+  flex: none;
+}
+.pocket-card-mid {
+  position: relative;
+  z-index: 1;
+  margin-top: 16px;
+  max-width: 68%;
+}
+.pocket-card-amt {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+.pocket-card-spent {
+  font-size: 11.5px;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+.pocket-card-art {
+  position: absolute;
+  right: 8px;
+  bottom: 10px;
+  pointer-events: none;
+  opacity: 0.96;
+}
+.pocket-card-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.08);
+}
+.pocket-card-bar > div {
+  height: 100%;
+  transition: width 0.5s var(--ease);
+}
+
+/* Edit Pocket Hero + Slider */
+.pocket-editor { animation: svRiseIn 0.34s var(--spring) both; }
+.pocket-ed-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pocket-ed-back {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--fill);
+  color: var(--label);
+}
+.pocket-hero {
+  border-radius: 24px;
+  padding: 20px 18px;
+  background: var(--pk-bg, #d4e7fc);
+  color: var(--pk-ink, #122a4a);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+:root[data-theme='dark'] .pocket-hero {
+  background: var(--pk-dark, #183352);
+  color: #f4f6f4;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+.pocket-hero-name {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.pocket-hero-sub {
+  font-size: 13px;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+.pocket-hero-amt {
+  font-family: var(--display);
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  margin-top: 14px;
+}
+.pocket-hero-art { flex: none; }
+
+.pocket-slider-box {
+  background: var(--card);
+  border-radius: 22px;
+  padding: 16px;
+  box-shadow: inset 0 0 0 0.5px var(--sep);
+}
+.pocket-delta {
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.pocket-delta.pos { color: var(--green); }
+.pocket-delta.warn { color: var(--orange); }
+
+.pocket-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+.pocket-preset {
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-family: var(--display);
+  font-size: 12.5px;
+  font-weight: 650;
+  background: var(--fill);
+  color: var(--label-2);
+  transition: transform 0.2s var(--spring), background 0.2s;
+}
+.pocket-preset:active { transform: scale(0.94); }
+.pocket-preset.on {
+  background: #13201b;
+  color: #fff;
+}
+:root[data-theme='dark'] .pocket-preset.on {
+  background: var(--tint);
+  color: #071911;
+}
+
+/* Tick-Bar Slider */
+.tick-slider { user-select: none; }
+.tick-track {
+  position: relative;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+.tick-slider.compact .tick-track { height: 34px; }
+.tick-bars {
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+.tick-slider.compact .tick-bars { height: 22px; }
+.tick-bars i {
+  display: block;
+  width: 2.5px;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--fill-2);
+  transition: background 0.12s ease;
+}
+.tick-thumb {
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.tick-handle {
+  position: absolute;
+  left: -3px;
+  top: -21px;
+  width: 6px;
+  height: 42px;
+  border-radius: 99px;
+  background: #13201b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s var(--spring);
+}
+.tick-slider.compact .tick-handle {
+  top: -15px;
+  height: 30px;
+  width: 5px;
+  left: -2.5px;
+}
+.tick-slider.dragging .tick-handle { transform: scaleY(1.1) scaleX(1.18); }
+:root[data-theme='dark'] .tick-handle { background: #f3f7f4; }
+.tick-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--label-2);
+  margin-top: 4px;
+}
+
+/* BudgetsSheet per-category slider rows */
+.bud-slider-row {
+  position: relative;
+  padding: 13px 16px 11px;
+}
+.bud-slider-row + .bud-slider-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 0.5px;
+  background: var(--sep);
+}
+.bud-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.bud-slider-val {
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--label-3);
+}
+.bud-slider-val.on {
+  font-weight: 750;
+  color: var(--label);
+}
