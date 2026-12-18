@@ -10,10 +10,15 @@ export interface Nav {
   go(tab: Tab): void;
   newSpend(draft?: SpendDraft): void;
   editSpend(t: Transaction): void;
+  openReceipt(t: Transaction): void;
+  openTodos(): void;
   openSettings(): void;
   openMessages(text?: string): void;
   /** Read the clipboard (must be called from a tap) and open the SMS import with it. */
   pasteMessages(): void;
+  /** Briefly highlight a transaction row after dismissing its receipt. */
+  highlightedTxnId: string | null;
+  flashTxn(id: string): void;
   /** A form another screen should open when it mounts: 'gift' | 'card'. */
   intent: Intent;
   goAdd(intent: 'gift' | 'card'): void;

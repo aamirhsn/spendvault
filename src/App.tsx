@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from './lib/store';
 import { NavCtx, type Intent, type Nav, type SpendDraft, type Tab } from './lib/nav';
+import { todayISO } from './lib/format';
 import { toast } from './components/ui';
 import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
+import { ReceiptSheet } from './components/ReceiptSheet';
+import { TodoSheet, sortTodos } from './components/Todos';
 import { MigrateScreen, UnlockSheet } from './screens/Lock';
 import { MessagesSheet } from './screens/Messages';
 import { Home } from './screens/Home';
@@ -54,9 +57,17 @@ export default function App() {
   useTheme(status === 'ready' ? data.settings.theme : undefined);
   const [tab, setTab] = useState<Tab>('home');
   const [form, setForm] = useState<{ open: boolean; draft?: SpendDraft; edit?: Transaction }>({ open: false });
+  const [receipt, setReceipt] = useState<Transaction | null>(null);
+  const [todoOpen, setTodoOpen] = useState(false);
   const [settings, setSettings] = useState(false);
   const [messages, setMessages] = useState<{ open: boolean; text?: string }>({ open: false });
   const [intent, setIntent] = useState<Intent>(null);
+  const [highlightedTxnId, setHighlightedTxnId] = useState<string | null>(null);
+  const flashTimer = useRef<number>(0);
+
+  const today = todayISO();
+  const openTodos = useMemo(() => sortTodos((data.todos ?? []).filter((t) => !t.done)), [data.todos]);
+  const dueTodos = useMemo(() => openTodos.filter((t) => t.due && t.due <= today).length, [openTodos, today]);
 
   // Bank SMS handed over by an iOS Shortcut: …/spendvault/#sms=<url-encoded message>
   useEffect(() => {
@@ -79,12 +90,20 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
+  const flashTxn = useCallback((id: string) => {
+    window.clearTimeout(flashTimer.current);
+    setHighlightedTxnId(id);
+    flashTimer.current = window.setTimeout(() => setHighlightedTxnId(null), 700);
+  }, []);
+
   const nav = useMemo<Nav>(
     () => ({
       tab,
       go,
       newSpend: (draft) => setForm({ open: true, draft }),
       editSpend: (t) => setForm({ open: true, edit: t }),
+      openReceipt: (t) => setReceipt(t),
+      openTodos: () => setTodoOpen(true),
       openSettings: () => setSettings(true),
       openMessages: (text?: string) => setMessages({ open: true, text }),
       pasteMessages: () => {
@@ -98,6 +117,8 @@ export default function App() {
           })
           .catch(() => setMessages({ open: true }));
       },
+      highlightedTxnId,
+      flashTxn,
       intent,
       goAdd: (i) => {
         setIntent(i);
@@ -105,8 +126,11 @@ export default function App() {
       },
       clearIntent: () => setIntent(null),
     }),
-    [tab, go, intent],
+    [tab, go, intent, highlightedTxnId, flashTxn],
   );
+
+  // Keep receipt synced if transaction is edited or deleted while open
+  const activeReceipt = receipt ? data.transactions.find((x) => x.id === receipt.id) ?? null : null;
 
   if (status === 'loading') return null;
   if (status === 'migrate')
@@ -126,8 +150,31 @@ export default function App() {
         {tab === 'gifts' && <GiftCards />}
         {tab === 'cards' && <Cards />}
       </div>
-      <TabBar tab={tab} onChange={go} />
+      <TabBar
+        tab={tab}
+        onChange={go}
+        onAddSpend={() => nav.newSpend()}
+        onOpenTodos={() => setTodoOpen(true)}
+        onOpenScanner={() => go('scan')}
+        todoOpenCount={openTodos.length}
+        todoDueCount={dueTodos}
+      />
+      {activeReceipt && (
+        <ReceiptSheet
+          transaction={activeReceipt}
+          onClose={() => setReceipt(null)}
+          onEdit={(t) => {
+            setReceipt(null);
+            setForm({ open: true, edit: t });
+          }}
+          onDone={(t) => {
+            setReceipt(null);
+            flashTxn(t.id);
+          }}
+        />
+      )}
       {form.open && <SpendForm draft={form.draft} edit={form.edit} onClose={() => setForm({ open: false })} />}
+      {todoOpen && <TodoSheet onClose={() => setTodoOpen(false)} />}
       <SettingsSheet open={settings} onClose={() => setSettings(false)} />
       {messages.open && <MessagesSheet initialText={messages.text} onClose={() => setMessages({ open: false })} />}
       <UnlockSheet />

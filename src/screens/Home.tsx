@@ -2,175 +2,314 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, todayISO } from '../lib/format';
-import { SERIES, SERIES_OTHER } from '../lib/categories';
-import { Bars, type Point } from '../components/Charts';
-import { BudgetsSheet, budgetColor, fixedCats } from '../components/Budgets';
-import { CatIcon } from '../components/CatIcon';
-import { IChevron, IFace, IMessage, IPie, ISettings } from '../components/Icons';
+import { BudgetsSheet } from '../components/Budgets';
+import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
+import { IChevron, IEye, IEyeOff, IFace, IMessage, ISettings } from '../components/Icons';
+import { TxnRow } from '../components/TxnRow';
 import { CBtn, NavRow, bioName } from '../components/ui';
-import { Insights, buildInsights } from '../components/Pulse';
-import { MonthCal } from '../components/MonthCal';
-import { UtilMatrix } from '../components/UtilMatrix';
-import { TodoEditor, TodoFab, TodoSheet, sortTodos } from '../components/Todos';
-import type { Todo } from '../lib/types';
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 5 ? 'Good Night' : h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening';
+function cycleSpend(c: { id: string; statementDay?: number }, txns: { date: string; amount: number; payment: { type: string; cardId?: string }; giftCards: { amount: number }[] }[]) {
+  const now = new Date();
+  const sd = c.statementDay;
+  let from = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  if (sd) {
+    const start = now.getDate() > sd ? new Date(now.getFullYear(), now.getMonth(), sd + 1) : new Date(now.getFullYear(), now.getMonth() - 1, sd + 1);
+    from = todayISO(start);
+  }
+  return txns
+    .filter((x) => x.payment.type === 'card' && x.payment.cardId === c.id && x.date >= from)
+    .reduce((a, x) => a + x.amount - x.giftCards.reduce((s, g) => s + g.amount, 0), 0);
 }
-const ordinal = (n: number) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+
+/** Build smooth polyline points for the 6-month Spending sparkline card. */
+function buildSparkPoints(values: number[], width = 132, height = 38) {
+  const max = Math.max(...values, 1);
+  const padX = 5;
+  const padY = 6;
+  const innerW = width - padX * 2;
+  const innerH = height - padY * 2;
+  const pts = values.map((v, i) => {
+    const x = padX + (i * innerW) / Math.max(1, values.length - 1);
+    const y = padY + (1 - v / max) * innerH;
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+  });
+  const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join(' ');
+  return { d, last: pts[pts.length - 1] };
+}
 
 export function Home() {
-  const { data, biometricEnabled, vault, requestUnlock } = useStore();
+  const { data, biometricEnabled, vault, requestUnlock, updateSettings } = useStore();
   const nav = useNav();
-  const { transactions: txns, cards, giftCards, settings } = data;
+  const { transactions: txns, cards, settings, merchants } = data;
   const cur = settings.currency;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, cur, { hide, decimals: false });
-  const fmtC = (n: number) => money(n, cur, { hide, compact: true });
-  const [budgets, setBudgets] = useState(false);
-  const [todoSheet, setTodoSheet] = useState(false);
-  const [todoEdit, setTodoEdit] = useState<Todo | null>(null);
-  const openTodos = useMemo(() => sortTodos((data.todos ?? []).filter((t) => !t.done)), [data.todos]);
 
   const today = todayISO();
-  const now = new Date();
-  const thisMonth = monthKey(today);
-  const lastMonth = addMonths(thisMonth, -1);
+  const currentMonth = monthKey(today);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [budgets, setBudgets] = useState(false);
+  const [spendingOpen, setSpendingOpen] = useState(false);
+  const [duesOpen, setDuesOpen] = useState(false);
 
-  const stats = useMemo(() => {
-    const dom = Number(today.slice(8, 10));
-    let month = 0, lastToDate = 0, count = 0;
+  const monthStats = useMemo(() => {
+    let month = 0;
+    let count = 0;
     const byCat = new Map<string, number>();
     for (const t of txns) {
-      const mk = monthKey(t.date);
-      if (mk === thisMonth) {
+      if (monthKey(t.date) === selectedMonth) {
         month += t.amount;
         count++;
         byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
-      } else if (mk === lastMonth && Number(t.date.slice(8, 10)) <= dom) lastToDate += t.amount;
+      }
     }
-    const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
-    const slices = cats.slice(0, 4).map(([label, value], i) => ({ label, value, color: SERIES[i] }));
-    const rest = cats.slice(4).reduce((a, [, v]) => a + v, 0);
-    if (rest > 0) slices.push({ label: 'Other', value: rest, color: SERIES_OTHER });
-    return { month, lastToDate, count, byCat, top: cats[0], slices };
-  }, [txns, thisMonth, lastMonth, today]);
+    return { month, count, byCat };
+  }, [txns, selectedMonth]);
 
-  const monthly = useMemo<Point[]>(() => {
+  const sparkValues = useMemo(() => {
     const totals = new Map<string, number>();
     for (const t of txns) totals.set(monthKey(t.date), (totals.get(monthKey(t.date)) ?? 0) + t.amount);
-    return Array.from({ length: 6 }, (_, i) => {
-      const k = addMonths(thisMonth, i - 5);
-      return { label: monthLabel(k), tick: monthLabel(k, true), value: totals.get(k) ?? 0 };
-    });
-  }, [txns, thisMonth]);
-
-  const dues = useMemo(
-    () =>
-      cards
-        .filter((c) => c.kind === 'credit' && c.dueDay && ((c.totalDue ?? 0) > 0 || (c.overdue ?? 0) > 0))
-        .map((c) => ({ c, due: nextDayOfMonth(c.dueDay!), days: daysUntil(nextDayOfMonth(c.dueDay!)), owed: (c.totalDue ?? 0) + (c.overdue ?? 0) }))
-        .sort((a, b) => (b.c.overdue ?? 0) - (a.c.overdue ?? 0) || a.days - b.days),
-    [cards],
-  );
+    return Array.from({ length: 6 }, (_, i) => totals.get(addMonths(selectedMonth, i - 5)) ?? 0);
+  }, [txns, selectedMonth]);
+  const spark = useMemo(() => buildSparkPoints(sparkValues), [sparkValues]);
 
   const budget = settings.monthlyBudget;
-  const catBudgets = Object.entries(settings.categoryBudgets ?? {})
-    .filter(([, v]) => v > 0)
-    .map(([name, limit]) => ({ name, limit, spent: stats.byCat.get(name) ?? 0 }))
-    .sort((a, b) => b.spent / b.limit - a.spent / a.limit);
-  const limitTotal = budget || catBudgets.reduce((a, b) => a + b.limit, 0);
+  const catBudgetSum = Object.values(settings.categoryBudgets ?? {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
+  const limitTotal = budget || catBudgetSum;
+  const hasBudget = limitTotal > 0;
+  const remaining = limitTotal - monthStats.month;
+  const budgetPct = hasBudget ? Math.round((monthStats.month / limitTotal) * 100) : 0;
 
-  // Safe to spend works on everyday spending only: fixed lump sums (rent, EMIs…) are set aside first.
-  const fixed = fixedCats(settings);
-  const catBudget = settings.categoryBudgets ?? {};
-  const spentIn = (c: string) => stats.byCat.get(c) ?? 0;
-  const fixedScope = [...fixed].filter((c) => (budget ? true : (catBudget[c] ?? 0) > 0));
-  const fixedPaid = fixedScope.reduce((a, c) => a + spentIn(c), 0);
-  const fixedReserved = fixedScope.reduce((a, c) => a + Math.max(catBudget[c] ?? 0, spentIn(c)), 0);
-  const varLimit = budget ? Math.max(0, budget - fixedReserved) : catBudgets.filter((b) => !fixed.has(b.name)).reduce((a, b) => a + b.limit, 0);
-  // Everyday spending = everything that isn't a fixed cost, budgeted category or not.
-  const varSpent = [...stats.byCat.entries()].filter(([c]) => !fixed.has(c)).reduce((a, [, v]) => a + v, 0);
-  const insights = useMemo(
-    () => buildInsights({ txns, giftCards, dues, monthTotal: stats.month, lastToDate: stats.lastToDate, top: stats.top, fmt, go: { cards: () => nav.go('cards'), gifts: () => nav.go('gifts'), spends: () => nav.go('spends') } }),
+  // Card dues & credit utilisation summary
+  const creditSummary = useMemo(() => {
+    const credit = cards.filter((c) => c.kind === 'credit');
+    const outstanding = credit.reduce((a, c) => a + (c.totalDue ?? 0) + (c.overdue ?? 0), 0);
+    const overdue = credit.reduce((a, c) => a + (c.overdue ?? 0), 0);
+    const limit = credit.reduce((a, c) => a + (c.creditLimit ?? 0), 0);
+    const cycle = credit.reduce((a, c) => a + cycleSpend(c, txns), 0);
+    const util = limit > 0 ? Math.min(100, Math.round(((outstanding + cycle) / limit) * 100)) : 0;
+    const nextDue = credit
+      .filter((c) => c.dueDay && ((c.totalDue ?? 0) > 0 || (c.overdue ?? 0) > 0))
+      .map((c) => ({ c, days: daysUntil(nextDayOfMonth(c.dueDay!)) }))
+      .sort((a, b) => (b.c.overdue ?? 0) - (a.c.overdue ?? 0) || a.days - b.days)[0];
+
+    let sub = 'No credit cards';
+    if (credit.length > 0) {
+      if (overdue > 0) sub = `${fmt(overdue)} overdue`;
+      else if (nextDue) sub = `${nextDue.c.name || nextDue.c.bank} · ${nextDue.days === 0 ? 'today' : nextDue.days === 1 ? '1 day' : `${nextDue.days} days`}`;
+      else if (outstanding > 0) sub = `${credit.length} card${credit.length === 1 ? '' : 's'} due`;
+      else sub = 'All bills settled';
+    }
+    return { count: credit.length, outstanding, limit, util, sub };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [txns, giftCards, dues, stats, hide, cur],
-  );
+  }, [cards, txns, hide, cur]);
 
+  const recentTxns = useMemo(() => {
+    const inMonth = txns.filter((t) => monthKey(t.date) === selectedMonth);
+    return (inMonth.length ? inMonth : txns).slice(0, 6);
+  }, [txns, selectedMonth]);
+
+  // Cycle through the last 6 months on tap of the hero month pill
+  const cycleMonth = () => {
+    const options = Array.from({ length: 6 }, (_, i) => addMonths(currentMonth, -i));
+    const idx = options.indexOf(selectedMonth);
+    setSelectedMonth(options[(idx + 1) % options.length]);
+  };
 
   return (
-    <div className="screen">
-      <TodoFab open={openTodos.length} due={openTodos.filter((t) => t.due && t.due <= today).length} onClick={() => setTodoSheet(true)} />
-      <div className="wash" style={{ ['--wash' as string]: '#c9dcff' }} />
-      <header className="topbar" style={{ minHeight: 44, margin: '0 0 6px' }}>
-        <span />
+    <div className="screen sv-home">
+      {/* Mintday-inspired Header */}
+      <header className="sv-topbar anim-rise">
+        <div className="sv-brand">
+          <span className="sv-brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+              <path d="M5 13c0-5 4-8 9-8 1.5 0 3 .4 4 1-.3 5-3.6 9-8.5 9-1.8 0-3.3-.6-4.5-2z" fill="#9cf07c" />
+              <path d="M12 19c3.5 0 6.5-2.5 7-6-2.5-.5-5.5.8-7 3.5V19z" fill="#35c47c" />
+            </svg>
+          </span>
+          <div>
+            <span className="sv-brand-name">SpendVault</span>
+            {settings.displayName && <span className="sv-brand-sub">Hi, {settings.displayName}</span>}
+          </div>
+        </div>
         <div className="actions">
           <CBtn variant="glass" size="lg" icon={<IMessage />} label="Paste bank SMS" onClick={nav.pasteMessages} />
           <CBtn variant="glass" size="lg" icon={<ISettings />} label="Settings" onClick={nav.openSettings} />
         </div>
       </header>
 
-      <div className="greet" style={{ margin: '0 4px 20px' }}>
-        <h1>{greeting()}{settings.displayName ? `, ${settings.displayName}` : ''}</h1>
-        <p>Today is {ordinal(now.getDate())} {now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}.</p>
-      </div>
-
       <div className="stack-lg">
-        <MonthCal txns={txns} isFixed={(c) => fixed.has(c)} limit={varLimit} spent={varSpent} hasBudget={limitTotal > 0} fixed={fixedReserved > 0 ? { reserved: fixedReserved, paid: fixedPaid } : undefined} fmt={fmt} onBudget={() => setBudgets(true)} />
-        <Insights items={insights} />
+        {/* HERO MINT BENTO CARD */}
+        <section className="bento-mint anim-rise d1" aria-label="Monthly overview">
+          <div className="bento-mint-top">
+            <div className="bento-mint-left">
+              <button
+                type="button"
+                className="bento-eye-btn"
+                onClick={() => updateSettings({ hideAmounts: !hide })}
+                aria-label={hide ? 'Show amounts' : 'Hide amounts'}
+              >
+                <span>{hasBudget ? (remaining >= 0 ? 'Left to spend' : 'Over budget') : 'Spent this month'}</span>
+                {hide ? <IEyeOff width={15} height={15} /> : <IEye width={15} height={15} />}
+              </button>
 
+              <div className="bento-mint-amt num">
+                {hasBudget ? fmt(Math.abs(remaining)) : fmt(monthStats.month)}
+              </div>
+
+              <button type="button" className="bento-month-pill" onClick={cycleMonth} title="Tap to switch month">
+                <span>{monthLabel(selectedMonth)}</span>
+                <IChevron width={12} height={12} style={{ transform: 'rotate(90deg)' }} />
+              </button>
+            </div>
+
+            {/* 2.5D Wallet + Cards + Gold Coin Illustration */}
+            <div className="bento-wallet-art" aria-hidden="true">
+              <svg viewBox="0 0 120 120" className="wallet-svg">
+                <rect x="40" y="18" width="58" height="36" rx="7" transform="rotate(-14 69 36)" fill="#4d82e8" />
+                <rect x="44" y="25" width="58" height="36" rx="7" transform="rotate(-5 73 43)" fill="#ffcf4d" />
+                <g className="coin-bob">
+                  <circle cx="33" cy="36" r="15" fill="#f7b731" stroke="#d99311" strokeWidth="2" />
+                  <text x="33" y="41" textAnchor="middle" fontSize="14" fontWeight="800" fill="#8f5b00">₹</text>
+                </g>
+                <rect x="26" y="40" width="76" height="54" rx="14" fill="#108857" />
+                <rect x="26" y="40" width="76" height="16" rx="8" fill="#159f67" />
+                <path d="M29 49h70" stroke="#0b6942" strokeWidth="1.5" strokeDasharray="3 3" />
+                <rect x="78" y="59" width="28" height="18" rx="9" fill="#0d6e46" />
+                <circle cx="87" cy="68" r="3.5" fill="#8be068" />
+              </svg>
+            </div>
+          </div>
+
+          <div className="bento-mint-split">
+            <button type="button" className="bento-split-item" onClick={() => setBudgets(true)}>
+              <span className="bento-split-ic">↙</span>
+              <span>
+                <small>Budget</small>
+                <b className="num">{hasBudget ? fmt(limitTotal) : 'Set budget'}</b>
+              </span>
+            </button>
+            <button type="button" className="bento-split-item" onClick={() => setSpendingOpen(true)}>
+              <span className="bento-split-ic">↗</span>
+              <span>
+                <small>Spent</small>
+                <b className="num">{fmt(monthStats.month)}</b>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* 2-COLUMN BENTO GRID: SPENDING + CARD DUES */}
+        <div className="bento-grid anim-rise d2">
+          <button type="button" className="bento-tile bento-blue" onClick={() => setSpendingOpen(true)}>
+            <div className="bento-tile-top">
+              <span>Spending</span>
+              <span className="bento-arrow" aria-hidden="true">↗</span>
+            </div>
+            <div className="bento-tile-amt num">{fmt(monthStats.month)}</div>
+            <div className="bento-tile-sub">
+              {hasBudget ? `${budgetPct}% of budget` : `${monthStats.count} spend${monthStats.count === 1 ? '' : 's'}`}
+            </div>
+            <svg viewBox="0 0 132 38" className="bento-spark" aria-hidden="true">
+              <path key={selectedMonth} className="spark-draw" d={spark.d} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx={spark.last.x} cy={spark.last.y} r="4.2" fill="currentColor" stroke="#fff" strokeWidth="1.6" />
+            </svg>
+          </button>
+
+          <button type="button" className="bento-tile bento-peach" onClick={() => setDuesOpen(true)}>
+            <div className="bento-tile-top">
+              <span>Card dues</span>
+              <span className="bento-arrow" aria-hidden="true">↗</span>
+            </div>
+            <div className="bento-tile-amt num">{fmt(creditSummary.outstanding)}</div>
+            <div className="bento-tile-sub ellipsis">{creditSummary.sub}</div>
+            <div className="bento-dues-foot">
+              <div className="bento-dues-prog">
+                <span className="bento-util-pill">{creditSummary.limit > 0 ? `${creditSummary.util}% util` : `${creditSummary.count} cards`}</span>
+                <div className="bento-util-bar">
+                  <div style={{ width: `${creditSummary.util}%` }} />
+                </div>
+              </div>
+              <svg width="42" height="30" viewBox="0 0 42 30" className="bento-card-art" aria-hidden="true">
+                <rect x="2" y="4" width="38" height="24" rx="5" fill="#1f2d28" transform="rotate(-8 21 16)" />
+                <rect x="7" y="10" width="8" height="6" rx="1.5" fill="#f7c948" transform="rotate(-8 21 16)" />
+                <circle cx="31" cy="18" r="3" fill="#ff6b4a" opacity="0.9" />
+              </svg>
+            </div>
+          </button>
+        </div>
+
+        {/* Vault Security Nudge (preserved compactly when relevant) */}
         {vault === 'none' && (data.cards.length > 0 || data.giftCards.length > 0) && (
-          <div className="group"><NavRow icon={<IFace />} iconBg="var(--tint)" title="Protect your cards with a PIN" subtitle="Keeps card numbers and gift codes private" onClick={() => requestUnlock('Create a PIN for your cards')} /></div>
+          <div className="group anim-rise d2">
+            <NavRow
+              icon={<IFace />}
+              iconBg="var(--tint)"
+              title="Protect your cards with a PIN"
+              subtitle="Keeps card numbers and gift codes private"
+              onClick={() => requestUnlock('Create a PIN for your cards')}
+            />
+          </div>
         )}
         {vault !== 'none' && !biometricEnabled && (
-          <div className="group"><NavRow icon={<IFace />} iconBg="var(--tint)" title={`Use ${bioName()} for your cards`} subtitle="Faster than typing your PIN" onClick={nav.openSettings} /></div>
+          <div className="group anim-rise d2">
+            <NavRow
+              icon={<IFace />}
+              iconBg="var(--tint)"
+              title={`Use ${bioName()} for your cards`}
+              subtitle="Faster than typing your PIN"
+              onClick={nav.openSettings}
+            />
+          </div>
         )}
 
-        <section>
-          <div className="section-label">Budgets <button className="link" onClick={() => setBudgets(true)}>{limitTotal ? 'Edit' : 'Set up'} <IChevron width={13} /></button></div>
-          {catBudgets.length ? (
-            <div className="card">
-              {catBudgets.map((b) => {
-                const p = (b.spent / b.limit) * 100;
-                return (
-                  <div key={b.name} className="cell" style={{ ['--inset' as string]: '68px' }}>
-                    <CatIcon name={b.name} size={40} />
-                    <span className="grow">
-                      <div className="t ellipsis" style={{ fontWeight: 500 }}>{b.name}</div>
-                      <div className="bud-prog">
-                        <div className="bar"><div style={{ width: `${Math.min(100, Math.max(p, p > 0 ? 3 : 0))}%`, background: budgetColor(p) }} /></div>
-                        <span style={{ color: p > 100 ? 'var(--red)' : undefined }}>{p.toFixed(0)}%</span>
-                      </div>
-                    </span>
-                    <span className="amt-col">
-                      <div className="a" style={{ color: b.limit - b.spent < 0 ? 'var(--red)' : undefined }}>{fmt(Math.abs(b.limit - b.spent))}</div>
-                      <div className="b">{b.limit - b.spent >= 0 ? `left of ${fmt(b.limit)}` : `over ${fmt(b.limit)}`}</div>
-                    </span>
-                  </div>
-                );
-              })}
+        {/* RECENT ACTIVITY */}
+        <section className="anim-rise d3">
+          <div className="section-label">
+            <span>Recent activity</span>
+            <button type="button" className="link" onClick={() => nav.go('spends')}>
+              See all <IChevron width={13} />
+            </button>
+          </div>
+
+          {recentTxns.length > 0 ? (
+            <div className="group recent-group">
+              {recentTxns.map((t) => (
+                <TxnRow
+                  key={t.id}
+                  t={t}
+                  cards={cards}
+                  merchants={merchants}
+                  settings={settings}
+                  showDate
+                  highlighted={nav.highlightedTxnId === t.id}
+                  onClick={() => nav.openReceipt(t)}
+                />
+              ))}
             </div>
           ) : (
-            <div className="group"><NavRow icon={<IPie />} iconBg="var(--tint)" title={limitTotal ? 'Add category budgets' : 'Set monthly budgets'} subtitle={limitTotal ? 'Track Food, Fuel, Shopping… separately' : 'Overall and per category — Food, Fuel, Shopping…'} onClick={() => setBudgets(true)} /></div>
+            <div className="card pad center" style={{ padding: '28px 18px' }}>
+              <div style={{ fontWeight: 700, fontSize: 17 }}>No spends yet</div>
+              <div className="foot muted" style={{ marginTop: 4 }}>Tap the + button below to log your first purchase.</div>
+              <button type="button" className="btn primary sm" style={{ marginTop: 14 }} onClick={() => nav.newSpend()}>
+                Add spend
+              </button>
+            </div>
           )}
         </section>
-
-        {cards.some((c) => c.kind === 'credit') && (
-          <section>
-            <div className="section-label">Card utilisation <button className="link" onClick={() => nav.go('cards')}>Cards <IChevron width={13} /></button></div>
-            <UtilMatrix cards={cards} txns={txns} fmt={fmt} onOpen={() => nav.go('cards')} />
-          </section>
-        )}
-
-        <section>
-          <div className="section-label">Last 6 months</div>
-          <div className="card pad" style={{ paddingTop: 26 }}><Bars data={monthly} format={fmtC} highlight={monthly.length - 1} height={128} /></div>
-        </section>
       </div>
+
       <BudgetsSheet open={budgets} onClose={() => setBudgets(false)} />
-      {todoSheet && <TodoSheet onClose={() => setTodoSheet(false)} />}
-      {todoEdit && <TodoEditor todo={todoEdit} onClose={() => setTodoEdit(null)} />}
+      <SpendingViewSheet
+        open={spendingOpen}
+        onClose={() => setSpendingOpen(false)}
+        selectedMonth={selectedMonth}
+        onEditBudgets={() => {
+          setSpendingOpen(false);
+          setBudgets(true);
+        }}
+      />
+      <CardDuesViewSheet open={duesOpen} onClose={() => setDuesOpen(false)} />
     </div>
   );
 }
