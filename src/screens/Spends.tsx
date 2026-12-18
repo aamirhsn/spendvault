@@ -37,49 +37,102 @@ export function Spends() {
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts });
 
   return (
-    <div className="screen">
-      <div className="wash" style={{ ['--wash' as string]: '#ffdcc2' }} />
-      <header className="topbar">
+    <div className="screen sv-tab">
+      <header className="topbar anim-rise">
         <h1>Spends</h1>
-        <div className="actions"><CBtn variant="glass" size="lg" icon={<IMessage />} label="Add from messages" onClick={() => nav.openMessages()} /></div>
+        <div className="actions">
+          <CBtn variant="glass" size="lg" icon={<IMessage />} label="Add from messages" onClick={() => nav.openMessages()} />
+        </div>
       </header>
 
-      <div className="stack">
-        <div className="card row between" style={{ padding: '6px 8px' }}>
-          <button className="glass-btn" style={{ width: 36, height: 36, color: 'var(--tint)', opacity: month === 'all' ? 0.3 : 1 }} disabled={month === 'all'} aria-label="Previous month" onClick={() => month !== 'all' && setMonth(addMonths(month, -1))}><IBack width={18} /></button>
-          <button className="center" onClick={() => setMonth(month === 'all' ? monthKey(todayISO()) : 'all')}>
-            <div style={{ fontWeight: 600 }}>{month === 'all' ? 'All time' : monthLabel(month)}</div>
-            <div className="foot muted num">{filtered.length} spends · {fmt(total)}</div>
-          </button>
-          <button className="glass-btn" style={{ width: 36, height: 36, color: 'var(--tint)', opacity: month === 'all' ? 0.3 : 1 }} disabled={month === 'all'} aria-label="Next month" onClick={() => month !== 'all' && setMonth(addMonths(month, 1))}><IChevron width={18} /></button>
+      <div className="stack-lg">
+        {/* Sky-blue Pastel Hero Card matching Home's Spending Bento */}
+        <div className="sv-hero-card sv-hero-blue anim-rise d1">
+          <div className="sv-hero-pager">
+            <button
+              type="button"
+              className="sv-hero-step"
+              disabled={month === 'all'}
+              aria-label="Previous month"
+              onClick={() => month !== 'all' && setMonth(addMonths(month, -1))}
+            >
+              <IBack width={16} />
+            </button>
+            <button
+              type="button"
+              className="sv-hero-month"
+              onClick={() => setMonth(month === 'all' ? monthKey(todayISO()) : 'all')}
+            >
+              {month === 'all' ? 'All time' : monthLabel(month)}
+            </button>
+            <button
+              type="button"
+              className="sv-hero-step"
+              disabled={month === 'all'}
+              aria-label="Next month"
+              onClick={() => month !== 'all' && setMonth(addMonths(month, 1))}
+            >
+              <IChevron width={16} />
+            </button>
+          </div>
+          <div className="sv-hero-amt num">{fmt(total)}</div>
+          <div className="sv-hero-sub">
+            {filtered.length} {filtered.length === 1 ? 'spend' : 'spends'}
+            {cat ? ` · ${cat}` : ''}
+          </div>
         </div>
 
-        <div className="search">
-          <ISearch />
-          <input className="input" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search spends" />
+        <div className="stack anim-rise d2">
+          <div className="search">
+            <ISearch />
+            <input className="input" placeholder="Search spends, cards, notes…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search spends" />
+          </div>
+
+          {usedCats.size > 1 && (
+            <div className="chips">
+              <button type="button" className={`chip ${!cat ? 'on' : ''}`} onClick={() => setCat(null)}>All</button>
+              {[...CATEGORIES.map((c) => c.name).filter((n) => usedCats.has(n)), ...[...usedCats].filter(isCustomCategory)].map((n) => (
+                <button type="button" key={n} className={`chip ${cat === n ? 'on' : ''}`} onClick={() => setCat(cat === n ? null : n)}>{n}</button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {usedCats.size > 1 && (
-          <div className="chips">
-            <button className={`chip ${!cat ? 'on' : ''}`} onClick={() => setCat(null)}>All</button>
-            {[...CATEGORIES.map((c) => c.name).filter((n) => usedCats.has(n)), ...[...usedCats].filter(isCustomCategory)].map((n) => (
-              <button key={n} className={`chip ${cat === n ? 'on' : ''}`} onClick={() => setCat(cat === n ? null : n)}>{n}</button>
-            ))}
-          </div>
-        )}
-
-        {groups.length === 0 ? (
-          <Empty icon="🧾" title={transactions.length ? 'No results' : 'No spends yet'} text={transactions.length ? 'Try another month, category or search.' : 'Log purchases made by card, UPI, cash or gift cards.'} action={<button className="btn primary" onClick={() => nav.newSpend()}>Add spend</button>} />
-        ) : (
-          <div>
-            {groups.map(([date, list]) => (
-              <section key={date}>
-                <div className="date-h"><span>{prettyDate(date)}</span><span className="num">{fmt(list.reduce((a, t) => a + t.amount, 0))}</span></div>
-                <div className="group">{list.map((t) => <TxnRow key={t.id} t={t} cards={cards} merchants={data.merchants} settings={settings} highlighted={nav.highlightedTxnId === t.id} onClick={() => nav.openReceipt(t)} onDelete={() => delSpend(t)} />)}</div>
-              </section>
-            ))}
-          </div>
-        )}
+        <div className="anim-rise d3">
+          {groups.length === 0 ? (
+            <Empty
+              icon="🧾"
+              title={transactions.length ? 'No results' : 'No spends yet'}
+              text={transactions.length ? 'Try another month, category or search.' : 'Log purchases made by card, UPI, cash or gift cards.'}
+              action={<button type="button" className="btn primary" onClick={() => nav.newSpend()}>Add spend</button>}
+            />
+          ) : (
+            <div>
+              {groups.map(([date, list]) => (
+                <section key={date}>
+                  <div className="date-h">
+                    <span>{prettyDate(date)}</span>
+                    <span className="num">{fmt(list.reduce((a, t) => a + t.amount, 0))}</span>
+                  </div>
+                  <div className="group recent-group">
+                    {list.map((t) => (
+                      <TxnRow
+                        key={t.id}
+                        t={t}
+                        cards={cards}
+                        merchants={data.merchants}
+                        settings={settings}
+                        highlighted={nav.highlightedTxnId === t.id}
+                        onClick={() => nav.openReceipt(t)}
+                        onDelete={() => delSpend(t)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

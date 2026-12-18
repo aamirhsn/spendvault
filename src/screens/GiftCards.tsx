@@ -5,10 +5,10 @@ import type { GiftCard } from '../lib/types';
 import { GIFT_BRANDS, giftBackground, giftBrand, giftName } from '../lib/categories';
 import { daysUntil, money, parseISO, prettyDate, round2 } from '../lib/format';
 import { Logo, hasLogo } from '../lib/logos';
-import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, AddFab } from '../components/ui';
+import { CBtn, DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn } from '../components/ui';
 import { useVerify } from '../components/Verify';
 import { LogoPicker } from '../components/LogoPicker';
-import { ICalendar, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, ITag, IWallet } from '../components/Icons';
+import { ICalendar, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, IPlus, ITag, IWallet } from '../components/Icons';
 
 type Filter = 'active' | 'used' | 'archived';
 
@@ -158,35 +158,38 @@ export function GiftCards() {
   const current = detail ? giftCards.find((g) => g.id === detail) : undefined;
 
   return (
-    <div className="screen">
-      <AddFab label="Add gift card" onClick={() => setForm({ open: true })} />
-      <div className="wash" style={{ ['--wash' as string]: '#ffd3e2' }} />
-      <header className="topbar">
+    <div className="screen sv-tab">
+      <header className="topbar anim-rise">
         <h1>Gift Cards</h1>
         <div className="actions">
+          <CBtn variant="glass" size="lg" icon={<IPlus />} label="Add gift card" onClick={() => setForm({ open: true })} />
         </div>
       </header>
 
       <div className="stack-lg">
-        <div className="card hero gift-hero">
+        <div className="sv-hero-card sv-hero-mint gift-hero anim-rise d1">
           <div className="row between">
-            <span className="k">Available balance</span>
+            <span className="label-xs">Available balance</span>
             {expiring > 0 && <span className="pill warn">{expiring} expiring soon</span>}
           </div>
-          <div className="big num">{fmt(total)}</div>
-          <div className="foot muted">across {active.length} active card{active.length === 1 ? '' : 's'}</div>
+          <div className="sv-hero-amt num" style={{ marginTop: 6 }}>{fmt(total)}</div>
+          <div className="sv-hero-sub">across {active.length} active card{active.length === 1 ? '' : 's'}</div>
           <ExpiryRunway cards={active.filter((g) => g.expiry)} fmt={fmt} onOpen={setDetail} />
         </div>
 
-        <Segmented full value={filter} onChange={setFilter} options={[{ value: 'active', label: 'Active' }, { value: 'used', label: 'Used up' }, { value: 'archived', label: 'Archived' }]} />
+        <div className="anim-rise d2">
+          <Segmented full value={filter} onChange={setFilter} options={[{ value: 'active', label: 'Active' }, { value: 'used', label: 'Used up' }, { value: 'archived', label: 'Archived' }]} />
+        </div>
 
-        {list.length === 0 ? (
-          <Empty icon="🎁" title={filter === 'active' ? 'No gift cards' : 'Nothing here'} text="Keep Amazon, Flipkart, Myntra and other gift cards here and use them while logging spends." action={filter === 'active' ? <button className="btn primary" onClick={() => setForm({ open: true })}>Add gift card</button> : undefined} />
-        ) : (
-          <div className="vt-list">
-            {list.map((g) => <VoucherTicket key={g.id} g={g} fmt={fmt} onClick={() => setDetail(g.id)} />)}
-          </div>
-        )}
+        <div className="anim-rise d3">
+          {list.length === 0 ? (
+            <Empty icon="🎁" title={filter === 'active' ? 'No gift cards' : 'Nothing here'} text="Keep Amazon, Flipkart, Myntra and other gift cards here and use them while logging spends." action={filter === 'active' ? <button className="btn primary" onClick={() => setForm({ open: true })}>Add gift card</button> : undefined} />
+          ) : (
+            <div className="vt-list">
+              {list.map((g) => <VoucherTicket key={g.id} g={g} fmt={fmt} onClick={() => setDetail(g.id)} />)}
+            </div>
+          )}
+        </div>
       </div>
 
       {form.open && <GiftForm edit={form.edit} onClose={() => setForm({ open: false })} />}

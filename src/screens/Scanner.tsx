@@ -209,12 +209,11 @@ export function Scanner() {
   const lookupInfo = lookup.length >= 3 ? lookupMcc(lookup) : null;
 
   return (
-    <div className="screen">
-      <div className="wash" style={{ ['--wash' as string]: '#e1d8ff' }} />
-      <header className="topbar"><h1>Scan</h1></header>
+    <div className="screen sv-tab">
+      <header className="topbar anim-rise"><h1>MCC Scanner</h1></header>
 
       <div className="stack-lg">
-        <div className="scanner">
+        <div className="scanner anim-rise d1">
           <video ref={videoRef} playsInline muted style={{ opacity: scanning ? 1 : 0 }} />
           {scanning ? (
             <>
@@ -257,16 +256,18 @@ export function Scanner() {
           <Group header="Not a UPI code"><div className="cell foot" style={{ wordBreak: 'break-all' }}>{nonUpi.slice(0, 300)}</div></Group>
         )}
 
-        <Group header="Tools">
-          <FieldRow label="Look up MCC"><input className="mono" inputMode="numeric" maxLength={4} placeholder="e.g. 5411" value={lookup} onChange={(e) => setLookup(e.target.value.replace(/\D/g, ''))} /></FieldRow>
-          {lookup.length >= 3 && (lookupInfo ? <MccBlock mcc={lookup.padStart(4, '0')} /> : <div className="cell st">Not in the built-in table.</div>)}
-          <div className="cell">
-            <input style={{ textAlign: 'left' }} placeholder="Paste a upi:// link" value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="UPI link" />
-            <button className="textbtn" disabled={!paste.trim()} onClick={() => { handleText(paste); setPaste(''); }}>Decode</button>
-          </div>
-        </Group>
+        <div className="anim-rise d2">
+          <Group header="Tools">
+            <FieldRow label="Look up MCC"><input className="mono" inputMode="numeric" maxLength={4} placeholder="e.g. 5411" value={lookup} onChange={(e) => setLookup(e.target.value.replace(/\D/g, ''))} /></FieldRow>
+            {lookup.length >= 3 && (lookupInfo ? <MccBlock mcc={lookup.padStart(4, '0')} /> : <div className="cell st">Not in the built-in table.</div>)}
+            <div className="cell">
+              <input style={{ textAlign: 'left' }} placeholder="Paste a upi:// link" value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="UPI link" />
+              <button className="textbtn" disabled={!paste.trim()} onClick={() => { handleText(paste); setPaste(''); }}>Decode</button>
+            </div>
+          </Group>
+        </div>
 
-        <section>
+        <section className="anim-rise d3">
           <div className="section-h"><h2>Merchants</h2><span className="muted foot">{data.merchants.length} saved</span></div>
           {data.merchants.length > 4 && (
             <div className="search" style={{ marginBottom: 10 }}><ISearch /><input className="input" placeholder="Search name, UPI ID or MCC" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search merchants" /></div>

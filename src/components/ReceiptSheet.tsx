@@ -6,7 +6,7 @@ import { money, parseISO } from '../lib/format';
 import { Logo, findBrand } from '../lib/logos';
 import type { Transaction } from '../lib/types';
 import { CatIcon, categoryColor } from './CatIcon';
-import { IBack, IEdit, IEllipsis, ITrash } from './Icons';
+import { IBack, IEdit, ITrash } from './Icons';
 import { paymentLabel, useDeleteSpend } from './TxnRow';
 
 /** Playful 2.5D category artwork inspired by Mintday, paired with brand logos when known. */
@@ -80,7 +80,6 @@ export function CategoryIllustration({ category, size = 72 }: { category: string
   return <CatIcon name={category} size={Math.round(size * 0.85)} solid />;
 }
 
-/** Pastel receipt tint palette derived from category colour. */
 const RECEIPT_TINTS: Record<string, string> = {
   'Food & Dining': '#fde8ce',
   Groceries: '#d4f3df',
@@ -114,7 +113,6 @@ export function ReceiptSheet({
   const { data } = useStore();
   const delSpend = useDeleteSpend();
   const { cards, giftCards, merchants, settings } = data;
-  const [menu, setMenu] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
 
   useEffect(() => {
@@ -182,44 +180,8 @@ export function ReceiptSheet({
             <IBack width={18} />
           </button>
           <h3>Transaction</h3>
-          <button type="button" className="rcpt-nav-btn" onClick={() => setMenu((v) => !v)} aria-label="Transaction options" aria-expanded={menu}>
-            <IEllipsis width={18} />
-          </button>
+          <span />
         </div>
-
-        {menu && (
-          <div className="rcpt-menu">
-            <button
-              type="button"
-              className="rcpt-menu-btn"
-              onClick={() => {
-                setMenu(false);
-                onEdit(transaction);
-              }}
-            >
-              <IEdit width={15} />
-              <span>Edit spend</span>
-            </button>
-            {confirmDel ? (
-              <button
-                type="button"
-                className="rcpt-menu-btn danger"
-                onClick={async () => {
-                  await delSpend(transaction);
-                  onClose();
-                }}
-              >
-                <ITrash width={15} />
-                <span>Confirm delete</span>
-              </button>
-            ) : (
-              <button type="button" className="rcpt-menu-btn danger" onClick={() => setConfirmDel(true)}>
-                <ITrash width={15} />
-                <span>Delete</span>
-              </button>
-            )}
-          </div>
-        )}
 
         <div className="rcpt-body">
           <div className="rcpt-ticket" style={{ ['--rcpt-bg' as string]: tintBg, ['--rcpt-cat' as string]: catColor }}>
@@ -233,7 +195,7 @@ export function ReceiptSheet({
               )}
             </div>
             <div className="rcpt-title">{transaction.description || transaction.category}</div>
-            <div className="rcpt-amt num">−{fmt(transaction.amount)}</div>
+            <div className="rcpt-amt num">{fmt(transaction.amount)}</div>
             <div className="rcpt-cat-pill">{transaction.category}</div>
             <div className="rcpt-scallop" aria-hidden="true" />
           </div>
@@ -249,6 +211,30 @@ export function ReceiptSheet({
         </div>
 
         <div className="rcpt-foot">
+          <div className="rcpt-actions-row">
+            <button type="button" className="rcpt-act-btn" onClick={() => onEdit(transaction)}>
+              <IEdit width={16} />
+              <span>Edit</span>
+            </button>
+            {confirmDel ? (
+              <button
+                type="button"
+                className="rcpt-act-btn danger armed"
+                onClick={async () => {
+                  await delSpend(transaction);
+                  onClose();
+                }}
+              >
+                <ITrash width={16} />
+                <span>Confirm delete</span>
+              </button>
+            ) : (
+              <button type="button" className="rcpt-act-btn danger" onClick={() => setConfirmDel(true)}>
+                <ITrash width={16} />
+                <span>Delete</span>
+              </button>
+            )}
+          </div>
           <button type="button" className="rcpt-done-btn" onClick={() => onDone(transaction)}>
             Done
           </button>

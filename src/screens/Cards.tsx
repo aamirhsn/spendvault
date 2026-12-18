@@ -5,10 +5,10 @@ import type { CardKind, CardNetwork, PaymentCard, Transaction } from '../lib/typ
 import { FINISHES, cardFinishKey, finishFor, suggestFinish } from '../lib/finishes';
 import { cardLength, daysUntil, detectNetwork, digits, groupCardNumber, luhnValid, maskCardNumber, money, nextDayOfMonth, round2, todayISO } from '../lib/format';
 import { Logo, fileToDataUrl, hasLogo } from '../lib/logos';
-import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, CBtn, AddFab } from '../components/ui';
+import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, CBtn } from '../components/ui';
 import { useVerify } from '../components/Verify';
 import { LogoPicker } from '../components/LogoPicker';
-import { IAlert, IBank, IBell, ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, ITag, IUser, IWallet } from '../components/Icons';
+import { IAlert, IBank, IBell, ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, IPlus, ITag, IUser, IWallet } from '../components/Icons';
 
 /** Suggestions for the Bank field (free text still works). */
 const BANK_NAMES = ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'SBI Card', 'Kotak Mahindra Bank', 'AU Small Finance Bank', 'BOBCARD', 'IDFC FIRST Bank', 'IndusInd Bank', 'Yes Bank', 'HSBC', 'Standard Chartered', 'American Express', 'slice', 'RBL Bank', 'Federal Bank', 'OneCard'];
@@ -188,42 +188,46 @@ export function Cards() {
   const openForm = async (edit?: PaymentCard) => { if (await unlock(edit ? 'Unlock to edit this card' : 'Unlock to add a card securely')) setForm({ open: true, edit }); };
 
   return (
-    <div className="screen">
-      <AddFab label="Add card" onClick={() => openForm()} />
-      <div className="wash" style={{ ['--wash' as string]: '#c4eedb' }} />
-      <header className="topbar">
+    <div className="screen sv-tab">
+      <header className="topbar anim-rise">
         <h1>Cards</h1>
         <div className="actions">
           {vault === 'unlocked' && <CBtn variant="glass" size="lg" icon={<ILock />} label="Lock card details" onClick={lock} />}
+          <CBtn variant="glass" size="lg" icon={<IPlus />} label="Add card" onClick={() => openForm()} />
         </div>
       </header>
 
       <div className="stack-lg">
         {credit.length > 0 && (
-          <div className="card hero">
+          <div className="sv-hero-card sv-hero-peach anim-rise d1">
             <div className="row between">
-              <span className="k">Total outstanding</span>
+              <span className="label-xs">Total outstanding</span>
               {overdue > 0 && <span className="pill bad">{fmt(overdue)} overdue</span>}
             </div>
-            <div className="big num">{fmt(outstanding)}</div>
-            <div className="foot muted" style={{ marginBottom: 12 }}>{fmt(cycle)} unbilled · {fmt(limit)} total limit</div>
+            <div className="sv-hero-amt num" style={{ marginTop: 6 }}>{fmt(outstanding)}</div>
+            <div className="sv-hero-sub" style={{ marginBottom: 14 }}>{fmt(cycle)} unbilled · {fmt(limit)} total limit</div>
             {limit > 0 && (
               <>
-                <div className="bar"><div style={{ width: `${Math.min(100, util)}%`, background: util > 30 ? 'var(--orange)' : 'var(--green)' }} /></div>
-                <div className="foot muted" style={{ marginTop: 6 }}>{util.toFixed(0)}% credit utilisation</div>
+                <div className="bento-util-bar" style={{ height: 7 }}>
+                  <div style={{ width: `${Math.min(100, util)}%` }} />
+                </div>
+                <div className="sv-hero-sub" style={{ marginTop: 7 }}>{util.toFixed(0)}% credit utilisation</div>
               </>
             )}
           </div>
         )}
 
         {cards.length > 0 && (
-          <Segmented full value={kind} onChange={setKind} options={[{ value: 'all', label: 'All' }, { value: 'credit', label: 'Credit' }, { value: 'debit', label: 'Debit' }]} />
+          <div className="anim-rise d2">
+            <Segmented full value={kind} onChange={setKind} options={[{ value: 'all', label: 'All' }, { value: 'credit', label: 'Credit' }, { value: 'debit', label: 'Debit' }]} />
+          </div>
         )}
 
-        {list.length === 0 ? (
-          <Empty icon="💳" title="No cards yet" text="Add your credit and debit cards to track dues and choose them when logging spends." action={<button className="btn primary" onClick={() => openForm()}>Add card</button>} />
-        ) : (
-          <div className="wallet">
+        <div className="anim-rise d3">
+          {list.length === 0 ? (
+            <Empty icon="💳" title="No cards yet" text="Add your credit and debit cards to track dues and choose them when logging spends." action={<button className="btn primary" onClick={() => openForm()}>Add card</button>} />
+          ) : (
+            <div className="wallet">
             {list.map((c) => {
               const due = c.kind === 'credit' && c.dueDay ? nextDayOfMonth(c.dueDay) : null;
               const days = due ? daysUntil(due) : null;
@@ -256,8 +260,9 @@ export function Cards() {
                 </button>
               );
             })}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
 
       {form.open && <CardForm edit={form.edit} onClose={() => setForm({ open: false })} />}
