@@ -2301,36 +2301,57 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   background: var(--label);
 }
 
-/* Cobalt Gradient CTA with Lime Arrow Badge */
+.roam-deck-stage.dragging .roam-ticket {
+  transition: none;
+}
+
+/* Cobalt Gradient CTA with Swipeable Lime Arrow Handle */
 .roam-cta {
   width: 100%;
-  height: 52px;
-  padding: 0 8px 0 20px;
+  height: 54px;
+  padding: 0 8px;
   border-radius: 999px;
   background: linear-gradient(135deg, #3850e8 0%, #6579f8 100%);
   color: #ffffff;
   font-family: var(--display);
-  font-size: 15.5px;
+  font-size: 14.5px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   box-shadow: 0 12px 24px -10px rgba(56, 80, 232, 0.5);
+  touch-action: pan-y;
+  user-select: none;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
   transition: transform 0.25s var(--spring);
 }
-.roam-cta:active { transform: scale(0.97); }
+.roam-cta:active:not(.dragging) { transform: scale(0.98); }
 .roam-cta-ic {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: #d9f86d;
   color: #17191c;
   display: grid;
   place-items: center;
   flex: none;
+  position: relative;
+  z-index: 2;
+  transition: transform 0.28s var(--spring);
 }
-
-.vt.vt-active {
-  box-shadow: 0 0 0 2px #3850e8;
-  border-radius: 16px;
+.roam-cta.dragging .roam-cta-ic { transition: none; }
+.roam-cta-lbl {
+  flex: 1;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.15s ease;
+}
+.roam-cta-ghost {
+  width: 38px;
+  flex: none;
 }

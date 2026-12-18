@@ -24,13 +24,6 @@ export function LogoTile({ brand, size }: { brand: string; size?: number }) {
   );
 }
 
-function MiniLogo({ brand }: { brand: string }) {
-  const { data } = useStore();
-  const b = giftBrand(brand);
-  if (hasLogo(brand, data.logos)) return <Logo name={brand} />;
-  return <span className="mini-l" style={{ color: b.color }}>{brand.slice(0, 2).toUpperCase()}</span>;
-}
-
 function GiftPass({ g, currency, hide, big }: { g: GiftCard; currency: string; hide: boolean; big?: boolean }) {
   const b = giftBrand(g.brand);
   const pct = g.value > 0 ? Math.min(100, (g.balance / g.value) * 100) : 0;
@@ -63,82 +56,75 @@ function expiryLabel(g: GiftCard) {
   return parseISO(g.expiry).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
-export function VoucherTicket({ g, fmt, onClick, active }: { g: GiftCard; fmt: (n: number) => string; onClick(): void; active?: boolean }) {
-  const b = giftBrand(g.brand);
-  const d = g.expiry ? daysUntil(parseISO(g.expiry)) : null;
-  const expired = d != null && d < 0;
-  const exp = expiryLabel(g);
-  const pct = g.value > 0 ? Math.min(100, (g.balance / g.value) * 100) : 0;
-  return (
-    <button className={`vt${g.balance <= 0 || g.archived || expired ? ' dim' : ''}${active ? ' vt-active' : ''}`} onClick={onClick} aria-label={`${giftName(g)}, ${fmt(g.balance)} left`}>
-      <span className="vt-stub" style={{ background: giftBackground(b.color) }}>
-        <span className="vt-logo"><MiniLogo brand={g.brand} /></span>
-      </span>
-      <span className="vt-body">
-        <span className="vt-name">{g.brand}{(g.codeTail || g.code) && <em> ••{g.codeTail || g.code.replace(/[\s-]/g, '').slice(-4)}</em>}</span>
-        <span className="vt-amt">{fmt(g.balance)}{g.value > 0 && g.value !== g.balance && <small> of {fmt(g.value)}</small>}</span>
-        {g.value > 0 && <span className="vt-bar"><i style={{ width: `${pct}%`, background: b.color }} /></span>}
-        {exp && <span className={`vt-exp${expired ? ' bad' : d != null && d <= 30 ? ' hot' : ''}`}>{exp}</span>}
-      </span>
-    </button>
-  );
-}
+const BARCODE_BARS = [2, 1, 3, 1, 2, 2, 1, 3, 1, 2, 1, 2];
 
-const RUNWAY_DAYS = 183;
-/** Timeline of the next ~6 months with each active card pinned to its expiry date. */
-export function ExpiryRunway({ cards, fmt, onOpen }: { cards: GiftCard[]; fmt: (n: number) => string; onOpen(id: string): void }) {
-  const items = cards
-    .map((g) => ({ g, d: daysUntil(parseISO(g.expiry)) }))
-    .filter((x) => x.d >= 0 && x.d <= RUNWAY_DAYS)
-    .sort((a, b) => a.d - b.d);
-  if (!items.length) return null;
-  const W = 24;
-  const lastX = [-99, -99, -99, -99];
-  const pins = items.map((x) => {
-    const pos = 3 + (x.d / RUNWAY_DAYS) * 94;
-    let lane = lastX.findIndex((l) => pos - l >= W);
-    if (lane < 0) lane = lastX.indexOf(Math.min(...lastX));
-    lastX[lane] = pos;
-    return { ...x, pos, lane };
-  });
-  const up = pins.some((p) => p.lane === 2) ? 2 : pins.some((p) => p.lane === 0) ? 1 : 0;
-  const down = pins.some((p) => p.lane === 3) ? 2 : pins.some((p) => p.lane === 1) ? 1 : 0;
-  const railTop = 8 + up * 54;
-  const height = railTop + 28 + down * 54;
-  const now = new Date();
-  const months = [1, 2, 3, 4, 5, 6].map((m) => {
-    const d = new Date(now.getFullYear(), now.getMonth() + m, 1);
-    return { label: d.toLocaleDateString(undefined, { month: 'short' }), pos: 3 + (Math.round((d.getTime() - now.getTime()) / 86_400_000) / RUNWAY_DAYS) * 94 };
-  }).filter((m) => m.pos > 12 && m.pos < 97);
-  const first = items[0];
+/** Swipe-to-spend (or tap) pill CTA matching the Roam button style. */
+function SwipeSpendButton({ label, onTrigger }: { label: string; onTrigger: () => void }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const startRef = useRef<{ x: number; max: number; moved: boolean } | null>(null);
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
+  const release = (trigger: boolean) => {
+    setDragging(false);
+    setDx(0);
+    if (trigger) onTrigger();
+  };
+
   return (
-    <div className="rw">
-      <div className="label-xs">Expiring in the next 6 months</div>
-      <div className="rw-track" style={{ height, ['--rail' as string]: `${railTop}px` }}>
-        <div className="rw-rail" />
-        <span className="rw-m" style={{ left: '3%' }}>Now</span>
-        {months.map((m) => <span key={m.label} className="rw-m" style={{ left: `${m.pos}%` }}>{m.label}</span>)}
-        {pins.map(({ g, d, pos, lane }) => {
-          const c = giftBrand(g.brand).color;
-          return (
-            <button key={g.id} className={`rw-pin l${lane}${d <= 30 ? ' hot' : ''}`} style={{ left: `${pos}%`, ['--c' as string]: c }} onClick={() => onOpen(g.id)} aria-label={`${giftName(g)} expires in ${d} days`}>
-              <span className="rw-card">
-                <span className="rw-logo"><MiniLogo brand={g.brand} /></span>
-                <b>{fmt(g.balance)}</b>
-              </span>
-              <i className="rw-dot" />
-            </button>
-          );
-        })}
-      </div>
-      <button className={`rw-first${first.d <= 30 ? ' hot' : ''}`} onClick={() => onOpen(first.g.id)}>
-        <b>Use {first.g.brand} first</b> · {fmt(first.g.balance)} expires {first.d === 0 ? 'today' : first.d === 1 ? 'tomorrow' : `in ${first.d} days`}
-      </button>
+    <div
+      ref={trackRef}
+      role="button"
+      tabIndex={0}
+      className={`roam-cta swipe-cta ${dragging ? 'dragging' : ''}`}
+      aria-label={label}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onTrigger();
+        }
+      }}
+      onPointerDown={(e) => {
+        const w = trackRef.current?.clientWidth ?? 300;
+        const max = Math.max(40, w - 52);
+        e.currentTarget.setPointerCapture(e.pointerId);
+        startRef.current = { x: e.clientX, max, moved: false };
+        setDragging(true);
+      }}
+      onPointerMove={(e) => {
+        const s = startRef.current;
+        if (!s) return;
+        const delta = e.clientX - s.x;
+        if (Math.abs(delta) > 6) s.moved = true;
+        setDx(Math.max(0, Math.min(s.max, delta)));
+      }}
+      onPointerUp={() => {
+        const s = startRef.current;
+        startRef.current = null;
+        if (!s) return;
+        // Trigger either on a swipe >= 55% across the pill OR a clean tap
+        if (!s.moved || dx >= s.max * 0.55) release(true);
+        else release(false);
+      }}
+      onPointerCancel={() => {
+        startRef.current = null;
+        release(false);
+      }}
+    >
+      <span
+        className="roam-cta-ic"
+        style={{ transform: `translateX(${dx}px)` }}
+        aria-hidden="true"
+      >
+        <IChevron width={16} />
+      </span>
+      <span className="roam-cta-lbl" style={{ opacity: dragging ? Math.max(0.25, 1 - dx / 180) : 1 }}>
+        {label}
+      </span>
+      <span className="roam-cta-ghost" aria-hidden="true" />
     </div>
   );
 }
-
-const BARCODE_BARS = [2, 1, 3, 1, 2, 2, 1, 3, 1, 2, 1, 2];
 
 export function GiftCards() {
   const { data } = useStore();
@@ -147,7 +133,10 @@ export function GiftCards() {
   const [form, setForm] = useState<{ open: boolean; edit?: GiftCard }>({ open: false });
   const [detail, setDetail] = useState<string | null>(null);
   const [deckIdx, setDeckIdx] = useState(0);
+  const [dragDx, setDragDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const dragRef = useRef<{ x: number; moved: boolean } | null>(null);
+  const didDragRef = useRef(false);
   const nav = useNav();
 
   useEffect(() => {
@@ -162,7 +151,6 @@ export function GiftCards() {
     [giftCards, filter],
   );
 
-  // Clamp deck index when switching filters or removing cards
   const safeIdx = list.length ? Math.min(deckIdx, list.length - 1) : 0;
   const focused = list[safeIdx];
 
@@ -179,7 +167,6 @@ export function GiftCards() {
 
   return (
     <div className="screen sv-tab roam-gifts">
-      {/* Roam-style Header */}
       <header className="roam-topbar anim-rise">
         <div className="roam-brand">
           <span className="roam-dot" aria-hidden="true" />
@@ -199,7 +186,6 @@ export function GiftCards() {
       </div>
 
       <div className="stack-lg">
-        {/* Filter Pills */}
         <div className="anim-rise d1">
           <Segmented
             full
@@ -216,7 +202,6 @@ export function GiftCards() {
           />
         </div>
 
-        {/* Tilted 3D Voucher Deck */}
         {list.length === 0 ? (
           <div className="anim-rise d2">
             <Empty
@@ -229,24 +214,38 @@ export function GiftCards() {
         ) : (
           <section className="roam-deck-wrap anim-rise d2" aria-label="Gift card voucher carousel">
             <div
-              className="roam-deck-stage"
+              className={`roam-deck-stage${dragging ? ' dragging' : ''}`}
               onPointerDown={(e) => {
+                if (list.length <= 1) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
                 dragRef.current = { x: e.clientX, moved: false };
+                setDragging(true);
+                setDragDx(0);
               }}
               onPointerMove={(e) => {
-                if (dragRef.current && Math.abs(e.clientX - dragRef.current.x) > 14) {
-                  dragRef.current.moved = true;
-                }
+                const d = dragRef.current;
+                if (!d) return;
+                const dx = e.clientX - d.x;
+                if (Math.abs(dx) > 10) d.moved = true;
+                setDragDx(Math.max(-160, Math.min(160, dx)));
               }}
               onPointerUp={(e) => {
                 const d = dragRef.current;
                 dragRef.current = null;
-                if (!d || list.length <= 1) return;
+                setDragging(false);
+                if (!d) return;
                 const dx = e.clientX - d.x;
-                if (dx < -40) stepDeck(1);
-                else if (dx > 40) stepDeck(-1);
+                didDragRef.current = d.moved;
+                setDragDx(0);
+                if (dx < -35) stepDeck(1);
+                else if (dx > 35) stepDeck(-1);
+                window.setTimeout(() => { didDragRef.current = false; }, 80);
               }}
-              onPointerCancel={() => { dragRef.current = null; }}
+              onPointerCancel={() => {
+                dragRef.current = null;
+                setDragging(false);
+                setDragDx(0);
+              }}
             >
               {list.map((g, i) => {
                 const n = list.length;
@@ -275,14 +274,23 @@ export function GiftCards() {
                         ? `${d === 0 ? 'TODAY' : `${d} DAYS`}`
                         : 'ACTIVE';
 
+                const baseX = role === 'center' ? 0 : role === 'right' ? 176 : -176;
+                const baseRot = role === 'center' ? 0 : role === 'right' ? 5 : -5;
+                const baseScale = role === 'center' ? 1 : 0.88;
+                const dragShift = dragging ? dragDx * (role === 'center' ? 1 : 0.55) : 0;
+                const dragRot = dragging && role === 'center' ? dragDx * 0.045 : 0;
+
                 return (
                   <button
                     key={g.id}
                     type="button"
                     className={`roam-ticket role-${role}${expired || g.balance <= 0 || g.archived ? ' dim' : ''}`}
-                    style={{ ['--tk-color' as string]: b.color }}
+                    style={{
+                      ['--tk-color' as string]: b.color,
+                      transform: `translateX(${baseX + dragShift}px) rotate(${baseRot + dragRot}deg) scale(${baseScale})`,
+                    }}
                     onClick={() => {
-                      if (dragRef.current?.moved) return;
+                      if (didDragRef.current) return;
                       if (role === 'center') setDetail(g.id);
                       else setDeckIdx(i);
                     }}
@@ -330,7 +338,6 @@ export function GiftCards() {
               })}
             </div>
 
-            {/* Stepper + Expanding Capsule Dots */}
             {list.length > 1 && (
               <div className="roam-stepper">
                 <button type="button" className="roam-step-btn" onClick={() => stepDeck(-1)} aria-label="Previous gift card">
@@ -354,60 +361,22 @@ export function GiftCards() {
               </div>
             )}
 
-            {/* Cobalt Gradient Primary CTA */}
             {focused && (
-              <button
-                type="button"
-                className="roam-cta"
-                onClick={() => {
+              <SwipeSpendButton
+                label={
+                  focused.balance > 0 && !focused.archived
+                    ? `Swipe or tap · Spend with ${focused.brand}`
+                    : `Swipe or tap · View ${focused.brand}`
+                }
+                onTrigger={() => {
                   if (focused.balance > 0 && !focused.archived) {
                     nav.newSpend({ giftCards: [{ giftCardId: focused.id, amount: 0 }], category: 'Shopping' });
                   } else {
                     setDetail(focused.id);
                   }
                 }}
-              >
-                <span>
-                  {focused.balance > 0 && !focused.archived
-                    ? `Spend with ${focused.brand}`
-                    : `View ${focused.brand} details`}
-                </span>
-                <span className="roam-cta-ic" aria-hidden="true">
-                  <IChevron width={15} />
-                </span>
-              </button>
+              />
             )}
-          </section>
-        )}
-
-        {/* Neutral Expiry Runway */}
-        {active.some((g) => g.expiry) && (
-          <div className="card hero gift-hero anim-rise d3" style={{ paddingTop: 4 }}>
-            <ExpiryRunway cards={active.filter((g) => g.expiry)} fmt={fmt} onOpen={setDetail} />
-          </div>
-        )}
-
-        {/* Compact All Vouchers List for quick direct access */}
-        {list.length > 1 && (
-          <section className="anim-rise d3">
-            <div className="section-label">
-              <span>All {filter} vouchers</span>
-              <span className="muted num" style={{ textTransform: 'none', letterSpacing: 0 }}>{list.length}</span>
-            </div>
-            <div className="vt-list">
-              {list.map((g, i) => (
-                <VoucherTicket
-                  key={g.id}
-                  g={g}
-                  fmt={fmt}
-                  active={i === safeIdx}
-                  onClick={() => {
-                    setDeckIdx(i);
-                    setDetail(g.id);
-                  }}
-                />
-              ))}
-            </div>
           </section>
         )}
       </div>
