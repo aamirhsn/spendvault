@@ -1,4 +1,4 @@
-import { money } from '../lib/format';
+import { money, prettyDate } from '../lib/format';
 import { Logo, findBrand } from '../lib/logos';
 import type { Merchant, PaymentCard, Settings, Transaction } from '../lib/types';
 import { CatIcon } from './CatIcon';
@@ -25,14 +25,40 @@ export function TxnIcon({ t, merchants, size = 40 }: { t: Transaction; merchants
   return <CatIcon name={t.category} size={size} round />;
 }
 
-export function TxnRow({ t, cards, settings, merchants, onClick, onDelete }: { t: Transaction; cards: PaymentCard[]; settings: Settings; merchants?: Merchant[]; onClick?: () => void; onDelete?: () => void }) {
+export function TxnRow({
+  t,
+  cards,
+  settings,
+  merchants,
+  onClick,
+  onDelete,
+  showDate = false,
+  highlighted = false,
+}: {
+  t: Transaction;
+  cards: PaymentCard[];
+  settings: Settings;
+  merchants?: Merchant[];
+  onClick?: () => void;
+  onDelete?: () => void;
+  showDate?: boolean;
+  highlighted?: boolean;
+}) {
   const gift = t.giftCards.reduce((a, g) => a + g.amount, 0);
+  const sub = showDate ? `${t.category} · ${prettyDate(t.date)}` : t.category;
   const row = (
-    <button className="cell" style={{ ['--inset' as string]: '68px' }} onClick={onClick}>
-      <TxnIcon t={t} merchants={merchants} />
+    <button className={`cell txn-btn ${highlighted ? 'txn-flash' : ''}`} style={{ ['--inset' as string]: '68px' }} onClick={onClick}>
+      <span className="txn-ic-wrap">
+        <TxnIcon t={t} merchants={merchants} />
+        {highlighted && (
+          <span className="txn-burst" aria-hidden="true">
+            <i /><i /><i /><i /><i /><i />
+          </span>
+        )}
+      </span>
       <span className="grow">
-        <div className="t ellipsis" style={{ fontWeight: 500 }}>{t.description || t.category}</div>
-        <div className="st ellipsis">{t.category}</div>
+        <div className="t ellipsis" style={{ fontWeight: 600 }}>{t.description || t.category}</div>
+        <div className="st ellipsis">{sub}</div>
       </span>
       <span className="amt-col">
         <div className="a neg">−{money(t.amount, settings.currency, { hide: settings.hideAmounts })}</div>

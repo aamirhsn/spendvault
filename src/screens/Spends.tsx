@@ -5,7 +5,7 @@ import { CATEGORIES, isCustomCategory } from '../lib/categories';
 import { addMonths, money, monthKey, monthLabel, prettyDate, todayISO } from '../lib/format';
 import { useDeleteSpend, TxnRow, paymentLabel } from '../components/TxnRow';
 import { IBack, IChevron, IMessage, ISearch } from '../components/Icons';
-import { Empty, CBtn, AddFab } from '../components/ui';
+import { Empty, CBtn } from '../components/ui';
 
 export function Spends() {
   const { data } = useStore();
@@ -38,7 +38,6 @@ export function Spends() {
 
   return (
     <div className="screen">
-      <AddFab label="Add spend" onClick={() => nav.newSpend()} />
       <div className="wash" style={{ ['--wash' as string]: '#ffdcc2' }} />
       <header className="topbar">
         <h1>Spends</h1>
@@ -76,7 +75,7 @@ export function Spends() {
             {groups.map(([date, list]) => (
               <section key={date}>
                 <div className="date-h"><span>{prettyDate(date)}</span><span className="num">{fmt(list.reduce((a, t) => a + t.amount, 0))}</span></div>
-                <div className="group">{list.map((t) => <TxnRow key={t.id} t={t} cards={cards} merchants={data.merchants} settings={settings} onClick={() => nav.editSpend(t)} onDelete={() => delSpend(t)} />)}</div>
+                <div className="group">{list.map((t) => <TxnRow key={t.id} t={t} cards={cards} merchants={data.merchants} settings={settings} highlighted={nav.highlightedTxnId === t.id} onClick={() => nav.openReceipt(t)} onDelete={() => delSpend(t)} />)}</div>
               </section>
             ))}
           </div>
