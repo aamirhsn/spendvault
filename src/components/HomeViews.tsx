@@ -3,7 +3,7 @@ import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { CATEGORIES } from '../lib/categories';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, parseISO, todayISO } from '../lib/format';
-import { Logo, hasLogo } from '../lib/logos';
+import { Logo, findBrand, hasLogo } from '../lib/logos';
 import { Bars, type Point } from './Charts';
 import { budgetColor, fixedCats } from './Budgets';
 import { categoryColor } from './CatIcon';
@@ -184,18 +184,8 @@ export function SpendingViewSheet({
     return (
       <Sheet
         open={open}
-        onClose={() => {
-          setEditCat(null);
-          onClose();
-        }}
-        title={
-          <span className="pocket-ed-title">
-            <button type="button" className="pocket-ed-back" onClick={() => setEditCat(null)}>
-              <IBack width={15} />
-            </button>
-            <span>Edit budget</span>
-          </span>
-        }
+        onClose={() => setEditCat(null)}
+        title="Edit budget"
       >
         <div className="stack-lg pocket-editor">
           {/* Expanded Pastel Hero Card */}
@@ -527,7 +517,9 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
   const renderCardLogo = () => {
     if (!activeCard) return null;
     const { c } = activeCard;
-    if (hasLogo(c.bank, logos)) return <Logo name={c.bank} preferMark />;
+    if (hasLogo(c.bank, logos)) return <Logo name={c.bank} />;
+    const matched = findBrand(c.bank) ?? findBrand(c.name);
+    if (matched && hasLogo(matched, logos)) return <Logo name={matched} />;
     if (c.network && c.network !== 'Other' && hasLogo(c.network, logos)) return <Logo name={c.network} />;
     return <span className="rhythm-logo-text">{(c.bank || c.name).slice(0, 4).toUpperCase()}</span>;
   };

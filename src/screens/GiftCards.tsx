@@ -167,13 +167,13 @@ export function GiftCards() {
       </header>
 
       <div className="stack-lg">
-        <div className="sv-hero-card sv-hero-rose gift-hero anim-rise d1">
+        <div className="card hero gift-hero anim-rise d1">
           <div className="row between">
-            <span className="label-xs">Available balance</span>
+            <span className="k">Available balance</span>
             {expiring > 0 && <span className="pill warn">{expiring} expiring soon</span>}
           </div>
-          <div className="sv-hero-amt num" style={{ marginTop: 6 }}>{fmt(total)}</div>
-          <div className="sv-hero-sub">across {active.length} active card{active.length === 1 ? '' : 's'}</div>
+          <div className="big num">{fmt(total)}</div>
+          <div className="foot muted">across {active.length} active card{active.length === 1 ? '' : 's'}</div>
           <ExpiryRunway cards={active.filter((g) => g.expiry)} fmt={fmt} onOpen={setDetail} />
         </div>
 

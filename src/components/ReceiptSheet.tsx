@@ -77,6 +77,17 @@ export function CategoryIllustration({ category, size = 72 }: { category: string
       </svg>
     );
   }
+  if (c.includes('rent') || c.includes('home')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 80 80" fill="none" className="rcpt-art-svg" aria-hidden="true">
+        <g className="rcpt-bob">
+          <path d="M16 38L40 18l24 20v24a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V38z" fill="#229968" />
+          <path d="M12 40L40 16l28 24" stroke="#134e35" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="33" y="46" width="14" height="20" rx="3" fill="#ffcf4d" />
+        </g>
+      </svg>
+    );
+  }
   return <CatIcon name={category} size={Math.round(size * 0.85)} solid />;
 }
 

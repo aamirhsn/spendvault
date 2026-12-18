@@ -3,8 +3,9 @@ import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, todayISO } from '../lib/format';
 import { Bars, type Point } from '../components/Charts';
-import { BudgetsSheet } from '../components/Budgets';
+import { BudgetsSheet, fixedCats } from '../components/Budgets';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
+import { CategoryIllustration } from '../components/ReceiptSheet';
 import { IChevron, IEye, IEyeOff, IFace, IMessage, ISettings } from '../components/Icons';
 import { CBtn, NavRow, bioName } from '../components/ui';
 
@@ -73,6 +74,8 @@ function FiscusLogo() {
   );
 }
 
+const LIFESTYLE_CATS = new Set(['Shopping', 'Entertainment', 'Personal Care', 'Gifts & Donations', 'Other']);
+
 export function Home() {
   const { data, biometricEnabled, vault, requestUnlock, updateSettings } = useStore();
   const nav = useNav();
@@ -93,13 +96,15 @@ export function Home() {
   const monthStats = useMemo(() => {
     let month = 0;
     let count = 0;
+    const byCat = new Map<string, number>();
     for (const t of txns) {
       if (monthKey(t.date) === selectedMonth) {
         month += t.amount;
         count++;
+        byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
       }
     }
-    return { month, count };
+    return { month, count, byCat };
   }, [txns, selectedMonth]);
 
   const monthly = useMemo<Point[]>(() => {
@@ -114,11 +119,81 @@ export function Home() {
   const spark = useMemo(() => buildSparkPoints(monthly.map((m) => m.value)), [monthly]);
 
   const budget = settings.monthlyBudget;
-  const catBudgetSum = Object.values(settings.categoryBudgets ?? {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
+  const catBudgets = settings.categoryBudgets ?? {};
+  const catBudgetSum = Object.values(catBudgets).reduce((a, b) => a + (b > 0 ? b : 0), 0);
   const limitTotal = budget || catBudgetSum;
   const hasBudget = limitTotal > 0;
   const remaining = limitTotal - monthStats.month;
   const budgetPct = hasBudget ? Math.round((monthStats.month / limitTotal) * 100) : 0;
+
+  // Monthly split (Essentials, Lifestyle, Fixed & bills) — modeled after Mintday Payday split
+  const splitData = useMemo(() => {
+    const fixed = fixedCats(settings);
+    const useBudgets = catBudgetSum > 0;
+    let ess = 0;
+    let life = 0;
+    let fix = 0;
+
+    if (useBudgets) {
+      for (const [c, v] of Object.entries(catBudgets)) {
+        if (!v || v <= 0) continue;
+        if (fixed.has(c)) fix += v;
+        else if (LIFESTYLE_CATS.has(c)) life += v;
+        else ess += v;
+      }
+    } else {
+      for (const [c, v] of monthStats.byCat.entries()) {
+        if (fixed.has(c)) fix += v;
+        else if (LIFESTYLE_CATS.has(c)) life += v;
+        else ess += v;
+      }
+    }
+
+    const total = ess + life + fix;
+    const denom = budget > 0 ? budget : Math.max(total, 1);
+    const pct = budget > 0 ? Math.min(100, Math.round((total / budget) * 100)) : total > 0 ? 100 : 0;
+
+    return {
+      useBudgets,
+      pct,
+      label: useBudgets ? (budget > 0 ? `${pct}% allocated` : 'Category limits') : budget > 0 ? `${pct}% of budget` : 'This month',
+      rows: [
+        {
+          id: 'ess',
+          title: 'Essentials',
+          sub: 'Food, groceries & travel',
+          val: ess,
+          barPct: total > 0 ? (ess / denom) * 100 : 0,
+          color: '#3b82f6',
+          bg: '#d2ebd9',
+          darkBg: '#1c3e29',
+          cat: 'Groceries',
+        },
+        {
+          id: 'life',
+          title: 'Lifestyle',
+          sub: 'Shopping, dining & fun',
+          val: life,
+          barPct: total > 0 ? (life / denom) * 100 : 0,
+          color: '#f48c6b',
+          bg: '#fcdce6',
+          darkBg: '#492030',
+          cat: 'Shopping',
+        },
+        {
+          id: 'fix',
+          title: 'Fixed & bills',
+          sub: 'Rent, utilities & EMIs',
+          val: fix,
+          barPct: total > 0 ? (fix / denom) * 100 : 0,
+          color: '#5ec26a',
+          bg: '#ffe5be',
+          darkBg: '#463218',
+          cat: 'Rent',
+        },
+      ],
+    };
+  }, [settings, catBudgets, catBudgetSum, monthStats.byCat, budget]);
 
   // Card dues & credit utilisation summary
   const creditSummary = useMemo(() => {
@@ -272,9 +347,43 @@ export function Home() {
           </button>
         </div>
 
+        {/* MONTHLY SPLIT (modeled after Mintday Payday video) */}
+        <section className="msplit-card anim-rise d2" aria-label="Monthly split">
+          <div className="msplit-head">
+            <h3>Monthly split</h3>
+            <span className="msplit-pct">{splitData.label}</span>
+          </div>
+
+          <div className="msplit-bar" aria-hidden="true">
+            {splitData.rows.map((r) =>
+              r.barPct > 0 ? (
+                <i key={r.id} style={{ width: `${Math.max(4, r.barPct)}%`, background: r.color }} />
+              ) : null,
+            )}
+          </div>
+
+          <div className="msplit-rows">
+            {splitData.rows.map((r) => (
+              <button key={r.id} type="button" className="msplit-row" onClick={() => setSpendingOpen(true)}>
+                <span
+                  className="msplit-ic"
+                  style={{ ['--ms-bg' as string]: r.bg, ['--ms-dark' as string]: r.darkBg }}
+                >
+                  <CategoryIllustration category={r.cat} size={28} />
+                </span>
+                <span className="grow">
+                  <div className="t ellipsis" style={{ fontWeight: 650 }}>{r.title}</div>
+                  <div className="st ellipsis">{r.sub}</div>
+                </span>
+                <span className="msplit-val num">{fmt(r.val)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
         {/* Vault Security Nudge */}
         {vault === 'none' && (data.cards.length > 0 || data.giftCards.length > 0) && (
-          <div className="group anim-rise d2">
+          <div className="group anim-rise d3">
             <NavRow
               icon={<IFace />}
               iconBg="var(--tint)"
@@ -285,7 +394,7 @@ export function Home() {
           </div>
         )}
         {vault !== 'none' && !biometricEnabled && (
-          <div className="group anim-rise d2">
+          <div className="group anim-rise d3">
             <NavRow
               icon={<IFace />}
               iconBg="var(--tint)"
