@@ -731,13 +731,13 @@ button.cell:active, a.cell:active { background: var(--fill); }
     0 0 0 0.5px rgba(15, 23, 42, 0.08);
 }
 .tab { color: rgba(15, 23, 30, 0.72); }
-.tab.active { color: var(--tint); }
+.tab.active { color: var(--blue); }
 .tab-lens {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.36) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--blue) 22%, rgba(255, 255, 255, 0.72)) 0%, color-mix(in srgb, var(--blue) 12%, rgba(255, 255, 255, 0.36)) 100%);
   box-shadow:
-    0 4px 14px -4px rgba(15, 23, 42, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.7);
+    0 4px 14px -4px color-mix(in srgb, var(--blue) 35%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--blue) 32%, transparent);
 }
 :root[data-theme='dark'] .tabbar.liquid, :root[data-theme='dark'] .fab.liquid {
   background:
@@ -751,13 +751,13 @@ button.cell:active, a.cell:active { background: var(--fill); }
     inset 0 -1px 0 rgba(255, 255, 255, 0.08);
 }
 :root[data-theme='dark'] .tab { color: rgba(240, 245, 248, 0.72); }
-:root[data-theme='dark'] .tab.active { color: var(--tint); }
+:root[data-theme='dark'] .tab.active { color: var(--blue); }
 :root[data-theme='dark'] .tab-lens {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.09) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--blue) 34%, rgba(255, 255, 255, 0.12)) 0%, color-mix(in srgb, var(--blue) 18%, rgba(255, 255, 255, 0.05)) 100%);
   box-shadow:
-    0 4px 14px -4px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+    0 4px 14px -4px rgba(10, 132, 255, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--blue) 42%, transparent);
 }
 
 
@@ -2592,24 +2592,24 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   flex: none;
 }
 
-/* Compact Modern Month Calendar (mcal2) with distinct tinted surface */
+/* Compact Modern Month Calendar (mcal2) with subtle neutral separation */
 .mcal2 {
   position: relative;
   overflow: hidden;
   padding: 13px 13px 11px;
   border-radius: 22px;
-  background: linear-gradient(155deg, #ecf6f0 0%, #e1f0e7 100%);
-  box-shadow: inset 0 0 0 1px rgba(16, 163, 107, 0.14), 0 8px 20px -16px rgba(10, 84, 52, 0.35);
+  background: #fbfcfd;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.07), 0 8px 22px -14px rgba(15, 23, 42, 0.22);
   --tone: var(--tint);
-  --m1: #c9edd9;
-  --m2: #87dbb0;
-  --m3: #3ebe7d;
-  --m4: #0e7d4b;
-  --m5: #084a2d;
+  --m1: #e2f7ec;
+  --m2: #a7e8c6;
+  --m3: #4ec788;
+  --m4: #108652;
+  --m5: #0a5434;
 }
 :root[data-theme='dark'] .mcal2 {
-  background: linear-gradient(155deg, #16221d 0%, #111b17 100%);
-  box-shadow: inset 0 0 0 1px rgba(47, 208, 138, 0.16), 0 8px 22px -14px rgba(0, 0, 0, 0.65);
+  background: #1d1d22;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 22px -14px rgba(0, 0, 0, 0.65);
   --m1: #163a2a;
   --m2: #1c543c;
   --m3: #1e7a54;
@@ -2617,23 +2617,17 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   --m5: #2cd08d;
 }
 .mcal2 .mcal2-d[data-l='0'] {
-  background: rgba(255, 255, 255, 0.68);
-  color: #365043;
+  background: rgba(120, 120, 128, 0.11);
+  color: var(--label-2);
 }
 :root[data-theme='dark'] .mcal2 .mcal2-d[data-l='0'] {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(220, 238, 229, 0.62);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(235, 235, 245, 0.6);
 }
 .mcal2.tone-warn { --tone: var(--orange); }
 .mcal2.tone-bad { --tone: var(--red); }
 .mcal2::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(85% 65% at 100% 0%, color-mix(in srgb, var(--tone) 12%, transparent), transparent 62%),
-    radial-gradient(60% 45% at 0% 100%, color-mix(in srgb, var(--tint) 5%, transparent), transparent 70%);
+  display: none;
 }
 .mcal2 > * { position: relative; }
 
@@ -3063,11 +3057,11 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .sf-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 8px;
   width: 100%;
   height: 42px;
-  padding: 0 14px 0 8px;
+  padding: 0 12px;
   border-radius: 999px;
   background: var(--card);
   color: var(--label);
