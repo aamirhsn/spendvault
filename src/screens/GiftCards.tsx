@@ -1,127 +1,134 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import type { GiftCard } from '../lib/types';
 import { GIFT_BRANDS, giftBackground, giftBrand, giftName } from '../lib/categories';
 import { daysUntil, money, parseISO, prettyDate, round2 } from '../lib/format';
 import { Logo, hasLogo } from '../lib/logos';
-import { CBtn, DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn } from '../components/ui';
+import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, AddFab } from '../components/ui';
 import { useVerify } from '../components/Verify';
 import { LogoPicker } from '../components/LogoPicker';
-import { IBack, ICalendar, IChevron, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, IPlus, ITag, IWallet } from '../components/Icons';
+import { ICalendar, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, ITag, IWallet } from '../components/Icons';
 
 type Filter = 'active' | 'used' | 'archived';
 
 export function LogoTile({ brand, size }: { brand: string; size?: number }) {
   const { data } = useStore();
-  const b = giftBrand(brand);
-  const logo = hasLogo(brand, data.logos) ? <Logo name={brand} /> : null;
-  const s = size ? { width: size, height: size, minWidth: size, padding: Math.round(size * 0.17) } : undefined;
   return (
-    <span className="logo-tile" style={s}>
-      {logo ?? <span className="mono-l" style={{ color: b.color }}>{brand.slice(0, 2).toUpperCase()}</span>}
+    <span className="logo-tile" style={size ? { minWidth: size, maxWidth: size * 2, height: size, boxShadow: 'inset 0 0 0 .5px var(--sep)', borderRadius: size * 0.27, padding: `${size * 0.15}px ${size * 0.2}px` } : undefined}>
+      {hasLogo(brand, data.logos) ? <Logo name={brand} /> : <span className="mono-l" style={{ color: giftBrand(brand).color }}>{brand.slice(0, 1).toUpperCase()}</span>}
     </span>
   );
 }
 
-function GiftPass({ g, currency, hide, big }: { g: GiftCard; currency: string; hide: boolean; big?: boolean }) {
+function expiryLabel(g: GiftCard) {
+  if (!g.expiry) return null;
+  const d = daysUntil(parseISO(g.expiry));
+  if (d < 0) return 'Expired';
+  if (d <= 30) return `${d}d left`;
+  const e = parseISO(g.expiry);
+  return e.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: e.getFullYear() !== new Date().getFullYear() ? '2-digit' : undefined });
+}
+
+export function GiftPass({ g, currency, hide, big }: { g: GiftCard; currency: string; hide: boolean; big?: boolean }) {
   const b = giftBrand(g.brand);
   const pct = g.value > 0 ? Math.min(100, (g.balance / g.value) * 100) : 0;
-  const days = g.expiry ? daysUntil(parseISO(g.expiry)) : null;
-  const exp = days == null ? '' : days < 0 ? 'Expired' : days === 0 ? 'Expires today' : days <= 30 ? `${days}d left` : parseISO(g.expiry).toLocaleDateString(undefined, { month: 'short', year: '2-digit' });
-  const cls = `gcard ${big ? 'big' : ''} ${g.balance <= 0 || g.archived ? 'dim' : ''}`;
+  const exp = expiryLabel(g);
+  const expired = !!g.expiry && daysUntil(parseISO(g.expiry)) < 0;
   return (
-    <div className={cls} style={{ background: giftBackground(b.color), ['--ink' as string]: b.ink ?? '#fff' }}>
+    <div className={`gcard ${big ? 'big' : ''} ${g.balance <= 0 || g.archived || expired ? 'dim' : ''}`} style={{ background: giftBackground(b.color), ['--ink' as string]: b.ink ?? '#fff' }}>
       <div className="top">
         <LogoTile brand={g.brand} />
         {exp && <span className="exp">{exp}</span>}
       </div>
       <div>
         <div className="brand">{giftName(g)}</div>
-        <div className="bal num">{money(g.balance, currency, { hide, decimals: false })}</div>
-        {g.value > 0 && <div className="of">of {money(g.value, currency, { hide, decimals: false })}</div>}
-        {g.value > 0 && <div className="pbar"><div style={{ width: `${pct}%` }} /></div>}
+        <div className="bal num">{money(g.balance, currency, { hide })}</div>
+        <div className="pbar"><div style={{ width: `${pct}%` }} /></div>
       </div>
     </div>
   );
 }
 
-function expiryLabel(g: GiftCard) {
-  if (!g.expiry) return '';
-  const d = daysUntil(parseISO(g.expiry));
-  if (d < 0) return 'Expired';
-  if (d === 0) return 'Today';
-  if (d === 1) return 'Tomorrow';
-  if (d <= 30) return `${d}d left`;
-  return parseISO(g.expiry).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+/** Small logo for pins/stubs: brand art if known, else the brand initial in its colour. */
+function MiniLogo({ brand }: { brand: string }) {
+  const { data } = useStore();
+  return hasLogo(brand, data.logos) ? <Logo name={brand} /> : <b className="mini-l" style={{ color: giftBrand(brand).color }}>{brand.slice(0, 1).toUpperCase()}</b>;
 }
 
-const BARCODE_BARS = [2, 1, 3, 1, 2, 2, 1, 3, 1, 2, 1, 2];
-
-/** Swipe-to-spend (or tap) pill CTA matching the Roam button style. */
-function SwipeSpendButton({ label, onTrigger }: { label: string; onTrigger: () => void }) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const startRef = useRef<{ x: number; max: number; moved: boolean } | null>(null);
-  const [dx, setDx] = useState(0);
-  const [dragging, setDragging] = useState(false);
-
-  const release = (trigger: boolean) => {
-    setDragging(false);
-    setDx(0);
-    if (trigger) onTrigger();
-  };
-
+/** Tear-off voucher: brand stub, perforation, balance. */
+export function VoucherTicket({ g, fmt, onClick }: { g: GiftCard; fmt: (n: number) => string; onClick(): void }) {
+  const b = giftBrand(g.brand);
+  const d = g.expiry ? daysUntil(parseISO(g.expiry)) : null;
+  const expired = d != null && d < 0;
+  const exp = expiryLabel(g);
+  const pct = g.value > 0 ? Math.min(100, (g.balance / g.value) * 100) : 0;
   return (
-    <div
-      ref={trackRef}
-      role="button"
-      tabIndex={0}
-      className={`roam-cta swipe-cta ${dragging ? 'dragging' : ''}`}
-      aria-label={label}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onTrigger();
-        }
-      }}
-      onPointerDown={(e) => {
-        const w = trackRef.current?.clientWidth ?? 300;
-        const max = Math.max(40, w - 52);
-        e.currentTarget.setPointerCapture(e.pointerId);
-        startRef.current = { x: e.clientX, max, moved: false };
-        setDragging(true);
-      }}
-      onPointerMove={(e) => {
-        const s = startRef.current;
-        if (!s) return;
-        const delta = e.clientX - s.x;
-        if (Math.abs(delta) > 6) s.moved = true;
-        setDx(Math.max(0, Math.min(s.max, delta)));
-      }}
-      onPointerUp={() => {
-        const s = startRef.current;
-        startRef.current = null;
-        if (!s) return;
-        // Trigger either on a swipe >= 55% across the pill OR a clean tap
-        if (!s.moved || dx >= s.max * 0.55) release(true);
-        else release(false);
-      }}
-      onPointerCancel={() => {
-        startRef.current = null;
-        release(false);
-      }}
-    >
-      <span
-        className="roam-cta-ic"
-        style={{ transform: `translateX(${dx}px)` }}
-        aria-hidden="true"
-      >
-        <IChevron width={16} />
+    <button className={`vt${g.balance <= 0 || g.archived || expired ? ' dim' : ''}`} onClick={onClick} aria-label={`${giftName(g)}, ${fmt(g.balance)} left`}>
+      <span className="vt-stub" style={{ background: giftBackground(b.color) }}>
+        <span className="vt-logo"><MiniLogo brand={g.brand} /></span>
       </span>
-      <span className="roam-cta-lbl" style={{ opacity: dragging ? Math.max(0.25, 1 - dx / 180) : 1 }}>
-        {label}
+      <span className="vt-body">
+        <span className="vt-name">{g.brand}{(g.codeTail || g.code) && <em> ••{g.codeTail || g.code.replace(/[\s-]/g, '').slice(-4)}</em>}</span>
+        <span className="vt-amt">{fmt(g.balance)}{g.value > 0 && g.value !== g.balance && <small> of {fmt(g.value)}</small>}</span>
+        {g.value > 0 && <span className="vt-bar"><i style={{ width: `${pct}%`, background: b.color }} /></span>}
+        {exp && <span className={`vt-exp${expired ? ' bad' : d != null && d <= 30 ? ' hot' : ''}`}>{exp}</span>}
       </span>
-      <span className="roam-cta-ghost" aria-hidden="true" />
+    </button>
+  );
+}
+
+const RUNWAY_DAYS = 183;
+/** Timeline of the next ~6 months with each active card pinned to its expiry date. */
+export function ExpiryRunway({ cards, fmt, onOpen }: { cards: GiftCard[]; fmt: (n: number) => string; onOpen(id: string): void }) {
+  const items = cards
+    .map((g) => ({ g, d: daysUntil(parseISO(g.expiry)) }))
+    .filter((x) => x.d >= 0 && x.d <= RUNWAY_DAYS)
+    .sort((a, b) => a.d - b.d);
+  if (!items.length) return null;
+  // Lanes: 0 = just above the rail, 1 = just below, 2 = higher, 3 = lower. Greedy so pins don't overlap.
+  const W = 24; // pin width as % of the track
+  const lastX = [-99, -99, -99, -99];
+  const pins = items.map((x) => {
+    const pos = 3 + (x.d / RUNWAY_DAYS) * 94;
+    let lane = lastX.findIndex((l) => pos - l >= W);
+    if (lane < 0) lane = lastX.indexOf(Math.min(...lastX));
+    lastX[lane] = pos;
+    return { ...x, pos, lane };
+  });
+  const up = pins.some((p) => p.lane === 2) ? 2 : pins.some((p) => p.lane === 0) ? 1 : 0;
+  const down = pins.some((p) => p.lane === 3) ? 2 : pins.some((p) => p.lane === 1) ? 1 : 0;
+  const railTop = 8 + up * 54;
+  const height = railTop + 28 + down * 54;
+  const now = new Date();
+  const months = [1, 2, 3, 4, 5, 6].map((m) => {
+    const d = new Date(now.getFullYear(), now.getMonth() + m, 1);
+    return { label: d.toLocaleDateString(undefined, { month: 'short' }), pos: 3 + (Math.round((d.getTime() - now.getTime()) / 86_400_000) / RUNWAY_DAYS) * 94 };
+  }).filter((m) => m.pos > 12 && m.pos < 97);
+  const first = items[0];
+  return (
+    <div className="rw">
+      <div className="label-xs">Expiring in the next 6 months</div>
+      <div className="rw-track" style={{ height, ['--rail' as string]: `${railTop}px` }}>
+        <div className="rw-rail" />
+        <span className="rw-m" style={{ left: '3%' }}>Now</span>
+        {months.map((m) => <span key={m.label} className="rw-m" style={{ left: `${m.pos}%` }}>{m.label}</span>)}
+        {pins.map(({ g, d, pos, lane }) => {
+          const c = giftBrand(g.brand).color;
+          return (
+            <button key={g.id} className={`rw-pin l${lane}${d <= 30 ? ' hot' : ''}`} style={{ left: `${pos}%`, ['--c' as string]: c }} onClick={() => onOpen(g.id)} aria-label={`${giftName(g)} expires in ${d} days`}>
+              <span className="rw-card">
+                <span className="rw-logo"><MiniLogo brand={g.brand} /></span>
+                <b>{fmt(g.balance)}</b>
+              </span>
+              <i className="rw-dot" />
+            </button>
+          );
+        })}
+      </div>
+      <button className={`rw-first${first.d <= 30 ? ' hot' : ''}`} onClick={() => onOpen(first.g.id)}>
+        <b>Use {first.g.brand} first</b> · {fmt(first.g.balance)} expires {first.d === 0 ? 'today' : first.d === 1 ? 'tomorrow' : `in ${first.d} days`}
+      </button>
     </div>
   );
 }
@@ -132,13 +139,7 @@ export function GiftCards() {
   const [filter, setFilter] = useState<Filter>('active');
   const [form, setForm] = useState<{ open: boolean; edit?: GiftCard }>({ open: false });
   const [detail, setDetail] = useState<string | null>(null);
-  const [deckIdx, setDeckIdx] = useState(0);
-  const [dragDx, setDragDx] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const dragRef = useRef<{ x: number; moved: boolean } | null>(null);
-  const didDragRef = useRef(false);
   const nav = useNav();
-
   useEffect(() => {
     if (nav.intent === 'gift') { nav.clearIntent(); setForm({ open: true }); }
   }, [nav]);
@@ -150,234 +151,41 @@ export function GiftCards() {
         .sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999')),
     [giftCards, filter],
   );
-
-  const safeIdx = list.length ? Math.min(deckIdx, list.length - 1) : 0;
-  const focused = list[safeIdx];
-
   const active = giftCards.filter((g) => !g.archived && g.balance > 0);
   const total = active.reduce((a, g) => a + g.balance, 0);
   const expiring = active.filter((g) => g.expiry && daysUntil(parseISO(g.expiry)) >= 0 && daysUntil(parseISO(g.expiry)) <= 30).length;
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts, decimals: false });
   const current = detail ? giftCards.find((g) => g.id === detail) : undefined;
 
-  const stepDeck = (delta: number) => {
-    if (!list.length) return;
-    setDeckIdx((safeIdx + delta + list.length) % list.length);
-  };
-
   return (
-    <div className="screen sv-tab roam-gifts">
-      <header className="roam-topbar anim-rise">
-        <div className="roam-brand">
-          <span className="roam-dot" aria-hidden="true" />
-          <span className="roam-brand-name">Gift Cards</span>
-        </div>
+    <div className="screen">
+      <AddFab label="Add gift card" onClick={() => setForm({ open: true })} />
+      <div className="wash" style={{ ['--wash' as string]: '#ffd3e2' }} />
+      <header className="topbar">
+        <h1>Gift Cards</h1>
         <div className="actions">
-          <CBtn variant="glass" size="lg" icon={<IPlus />} label="Add gift card" onClick={() => setForm({ open: true })} />
         </div>
       </header>
 
-      <div className="roam-subhead anim-rise">
-        <h1>Your vouchers</h1>
-        <p className="num">
-          {fmt(total)} available across {active.length} active {active.length === 1 ? 'card' : 'cards'}
-          {expiring > 0 ? ` · ${expiring} expiring soon` : ''}
-        </p>
-      </div>
-
       <div className="stack-lg">
-        <div className="anim-rise d1">
-          <Segmented
-            full
-            value={filter}
-            onChange={(f) => {
-              setFilter(f);
-              setDeckIdx(0);
-            }}
-            options={[
-              { value: 'active', label: 'Active' },
-              { value: 'used', label: 'Used up' },
-              { value: 'archived', label: 'Archived' },
-            ]}
-          />
+        <div className="card hero gift-hero">
+          <div className="row between">
+            <span className="k">Available balance</span>
+            {expiring > 0 && <span className="pill warn">{expiring} expiring soon</span>}
+          </div>
+          <div className="big num">{fmt(total)}</div>
+          <div className="foot muted">across {active.length} active card{active.length === 1 ? '' : 's'}</div>
+          <ExpiryRunway cards={active.filter((g) => g.expiry)} fmt={fmt} onOpen={setDetail} />
         </div>
 
+        <Segmented full value={filter} onChange={setFilter} options={[{ value: 'active', label: 'Active' }, { value: 'used', label: 'Used up' }, { value: 'archived', label: 'Archived' }]} />
+
         {list.length === 0 ? (
-          <div className="anim-rise d2">
-            <Empty
-              icon="🎁"
-              title={filter === 'active' ? 'No gift cards' : 'Nothing here'}
-              text="Keep Amazon, Flipkart, Myntra and other gift cards here and use them while logging spends."
-              action={filter === 'active' ? <button className="btn primary" onClick={() => setForm({ open: true })}>Add gift card</button> : undefined}
-            />
-          </div>
+          <Empty icon="🎁" title={filter === 'active' ? 'No gift cards' : 'Nothing here'} text="Keep Amazon, Flipkart, Myntra and other gift cards here and use them while logging spends." action={filter === 'active' ? <button className="btn primary" onClick={() => setForm({ open: true })}>Add gift card</button> : undefined} />
         ) : (
-          <section className="roam-deck-wrap anim-rise d2" aria-label="Gift card voucher carousel">
-            <div
-              className={`roam-deck-stage${dragging ? ' dragging' : ''}`}
-              onPointerDown={(e) => {
-                if (list.length <= 1) return;
-                e.currentTarget.setPointerCapture(e.pointerId);
-                dragRef.current = { x: e.clientX, moved: false };
-                setDragging(true);
-                setDragDx(0);
-              }}
-              onPointerMove={(e) => {
-                const d = dragRef.current;
-                if (!d) return;
-                const dx = e.clientX - d.x;
-                if (Math.abs(dx) > 10) d.moved = true;
-                setDragDx(Math.max(-160, Math.min(160, dx)));
-              }}
-              onPointerUp={(e) => {
-                const d = dragRef.current;
-                dragRef.current = null;
-                setDragging(false);
-                if (!d) return;
-                const dx = e.clientX - d.x;
-                didDragRef.current = d.moved;
-                setDragDx(0);
-                if (dx < -35) stepDeck(1);
-                else if (dx > 35) stepDeck(-1);
-                window.setTimeout(() => { didDragRef.current = false; }, 80);
-              }}
-              onPointerCancel={() => {
-                dragRef.current = null;
-                setDragging(false);
-                setDragDx(0);
-              }}
-            >
-              {list.map((g, i) => {
-                const n = list.length;
-                const diff = (i - safeIdx + n) % n;
-                let role: 'center' | 'right' | 'left' | 'hidden' = 'hidden';
-                if (diff === 0) role = 'center';
-                else if (diff === 1 && n > 1) role = 'right';
-                else if (diff === n - 1 && n > 2) role = 'left';
-                else if (n === 2 && diff === 1) role = 'right';
-
-                if (role === 'hidden') return null;
-
-                const b = giftBrand(g.brand);
-                const d = g.expiry ? daysUntil(parseISO(g.expiry)) : null;
-                const expired = d != null && d < 0;
-                const exp = expiryLabel(g);
-                const pct = g.value > 0 ? Math.min(100, (g.balance / g.value) * 100) : 0;
-                const tail = g.codeTail || (g.code ? g.code.replace(/[\s-]/g, '').slice(-4) : '');
-                const sticker = expired
-                  ? 'EXPIRED'
-                  : g.archived
-                    ? 'ARCHIVED'
-                    : g.balance <= 0
-                      ? 'USED UP'
-                      : d != null && d <= 30
-                        ? `${d === 0 ? 'TODAY' : `${d} DAYS`}`
-                        : 'ACTIVE';
-
-                const baseX = role === 'center' ? 0 : role === 'right' ? 176 : -176;
-                const baseRot = role === 'center' ? 0 : role === 'right' ? 5 : -5;
-                const baseScale = role === 'center' ? 1 : 0.88;
-                const dragShift = dragging ? dragDx * (role === 'center' ? 1 : 0.55) : 0;
-                const dragRot = dragging && role === 'center' ? dragDx * 0.045 : 0;
-
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    className={`roam-ticket role-${role}${expired || g.balance <= 0 || g.archived ? ' dim' : ''}`}
-                    style={{
-                      ['--tk-color' as string]: b.color,
-                      transform: `translateX(${baseX + dragShift}px) rotate(${baseRot + dragRot}deg) scale(${baseScale})`,
-                    }}
-                    onClick={() => {
-                      if (didDragRef.current) return;
-                      if (role === 'center') setDetail(g.id);
-                      else setDeckIdx(i);
-                    }}
-                    aria-label={`${giftName(g)}, ${fmt(g.balance)} left`}
-                  >
-                    <div className="roam-ticket-top">
-                      <div className="roam-ticket-meta">
-                        <span>VOUCHER / {String(i + 1).padStart(2, '0')}</span>
-                        <span className="roam-ticket-tag">{exp || (g.balance > 0 ? 'No expiry' : 'Empty')}</span>
-                      </div>
-
-                      <div className="roam-ticket-hero">
-                        <div className="roam-ticket-logo">
-                          <LogoTile brand={g.brand} size={52} />
-                        </div>
-                        <div className="roam-ticket-brand ellipsis">{g.brand}</div>
-                        <div className="roam-ticket-bal num">{fmt(g.balance)}</div>
-                        {g.value > 0 && (
-                          <div className="roam-ticket-of num">of {fmt(g.value)}</div>
-                        )}
-                        {g.value > 0 && (
-                          <div className="roam-ticket-bar"><i style={{ width: `${pct}%`, background: b.color }} /></div>
-                        )}
-                      </div>
-
-                      <div className={`roam-sticker${expired ? ' bad' : ''}`} aria-hidden="true">
-                        <span>★</span>
-                        <b>{sticker}</b>
-                      </div>
-                    </div>
-
-                    <div className="roam-ticket-stub">
-                      <div>
-                        <div className="roam-stub-lbl">{tail ? 'CARD TAIL' : g.expiry ? 'EXPIRES' : 'STATUS'}</div>
-                        <div className="roam-stub-val num">
-                          {tail ? `••${tail}` : g.expiry ? parseISO(g.expiry).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'Ready'}
-                        </div>
-                      </div>
-                      <div className="roam-barcode" aria-hidden="true">
-                        {BARCODE_BARS.map((w, bi) => <i key={bi} style={{ width: `${w}px` }} />)}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {list.length > 1 && (
-              <div className="roam-stepper">
-                <button type="button" className="roam-step-btn" onClick={() => stepDeck(-1)} aria-label="Previous gift card">
-                  <IBack width={15} />
-                </button>
-                <div className="roam-dots" role="tablist" aria-label="Choose gift card">
-                  {list.map((g, i) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      className={`roam-dot-pill${i === safeIdx ? ' on' : ''}`}
-                      onClick={() => setDeckIdx(i)}
-                      aria-label={g.brand}
-                      aria-selected={i === safeIdx}
-                    />
-                  ))}
-                </div>
-                <button type="button" className="roam-step-btn" onClick={() => stepDeck(1)} aria-label="Next gift card">
-                  <IChevron width={15} />
-                </button>
-              </div>
-            )}
-
-            {focused && (
-              <SwipeSpendButton
-                label={
-                  focused.balance > 0 && !focused.archived
-                    ? `Swipe or tap · Spend with ${focused.brand}`
-                    : `Swipe or tap · View ${focused.brand}`
-                }
-                onTrigger={() => {
-                  if (focused.balance > 0 && !focused.archived) {
-                    nav.newSpend({ giftCards: [{ giftCardId: focused.id, amount: 0 }], category: 'Shopping' });
-                  } else {
-                    setDetail(focused.id);
-                  }
-                }}
-              />
-            )}
-          </section>
+          <div className="vt-list">
+            {list.map((g) => <VoucherTicket key={g.id} g={g} fmt={fmt} onClick={() => setDetail(g.id)} />)}
+          </div>
         )}
       </div>
 
@@ -398,9 +206,10 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; 
   const { requestUnlock } = useStore();
   const ready = async () => (await requestUnlock('Unlock to see gift card codes')) && (await verify());
   const reveal = async () => (show ? setShow(false) : (await ready()) && setShow(true));
+  // Read the latest value after unlocking (codes are only in memory while the vault is open).
   const copy = async (k: 'code' | 'pin', label: string) => {
     if (!(await ready())) return;
-    await new Promise((r) => setTimeout(r, 60));
+    await new Promise((r) => setTimeout(r, 60)); // let the unlocked values render
     copyText(document.querySelector<HTMLElement>(`[data-secret="${k}"]`)?.dataset.value ?? '', label);
   };
   const Secret = ({ label, value, k }: { label: string; value: string; k: 'code' | 'pin' }) => (
@@ -432,7 +241,7 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; 
         {uses.length > 0 && (
           <Group header="Used in">
             {uses.map((t) => (
-              <NavRow key={t.id} title={t.description || t.category} subtitle={prettyDate(t.date)} value={`−${money(t.giftCards.filter((u) => u.giftCardId === g.id).reduce((a, u) => a + u.amount, 0), cur)}`} onClick={() => { onClose(); nav.openReceipt(t); }} />
+              <NavRow key={t.id} title={t.description || t.category} subtitle={prettyDate(t.date)} value={`−${money(t.giftCards.filter((u) => u.giftCardId === g.id).reduce((a, u) => a + u.amount, 0), cur)}`} onClick={() => { onClose(); nav.editSpend(t); }} />
             ))}
           </Group>
         )}
@@ -460,6 +269,7 @@ function GiftForm({ edit, onClose }: { edit?: GiftCard; onClose: () => void }) {
   const [notes, setNotes] = useState(edit?.notes ?? '');
   const [err, setErr] = useState('');
   const name = brand === 'Other' ? custom.trim() : brand;
+  // Codes live in the PIN vault: load them once it's unlocked.
   useEffect(() => {
     if (vault !== 'unlocked' || !edit) return;
     const cur = data.giftCards.find((x) => x.id === edit.id);

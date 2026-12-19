@@ -2355,3 +2355,78 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   width: 38px;
   flex: none;
 }
+
+/* Home quick-action Bento tiles (To-do & MCC scanner) */
+.bento-todo { background: linear-gradient(155deg, #fff1c2 0%, #ffe4a1 100%); color: #3a2706; }
+.bento-scan { background: linear-gradient(155deg, #d7f5ea 0%, #bfead9 100%); color: #0e3326; }
+:root[data-theme='dark'] .bento-todo { background: linear-gradient(155deg, #423212 0%, #554016 100%); color: #ffefc2; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); }
+:root[data-theme='dark'] .bento-scan { background: linear-gradient(155deg, #133b2e 0%, #194d3d 100%); color: #d6fff0; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); }
+
+.bento-quick-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.bento-quick-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(19, 32, 27, 0.08);
+  color: inherit;
+}
+.bento-quick-pill.due {
+  background: rgba(217, 45, 32, 0.15);
+  color: #b42318;
+}
+:root[data-theme='dark'] .bento-quick-pill { background: rgba(255, 255, 255, 0.12); }
+:root[data-theme='dark'] .bento-quick-pill.due { background: rgba(255, 69, 58, 0.25); color: #ff9c94; }
+.bento-quick-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: rgba(19, 32, 27, 0.08);
+}
+:root[data-theme='dark'] .bento-quick-ic { background: rgba(255, 255, 255, 0.12); }
+
+/* Monthly-split style saved feedback */
+.msplit-row.saved-pop {
+  animation: svPocketPop 0.45s var(--spring) both;
+}
+
+/* Card number sizing & Copy / Show action bar */
+.pc-num { font-size: 4.8cqi; letter-spacing: 0.09em; }
+.card-tile { text-align: left; }
+.card-tap { cursor: pointer; outline: none; }
+.card-tap:focus-visible { outline: 2px solid var(--tint); border-radius: 14px; }
+.card-quick-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-top: 10px;
+}
+.card-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--label);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: transform 0.2s var(--spring), background 0.2s ease, color 0.2s ease;
+}
+.card-act-btn:active { transform: scale(0.96); }
+.card-act-btn.on {
+  background: color-mix(in srgb, var(--tint) 16%, transparent);
+  color: var(--tint);
+}

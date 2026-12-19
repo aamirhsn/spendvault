@@ -2,12 +2,11 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { CATEGORIES } from '../lib/categories';
-import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, parseISO, todayISO } from '../lib/format';
+import { daysUntil, money, monthKey, monthLabel, nextDayOfMonth, parseISO, todayISO } from '../lib/format';
 import { Logo, findBrand, hasLogo } from '../lib/logos';
-import { Bars, type Point } from './Charts';
-import { budgetColor, fixedCats } from './Budgets';
+import { fixedCats } from './Budgets';
 import { categoryColor } from './CatIcon';
-import { IBack, IChevron, IEdit } from './Icons';
+import { IBack, IChevron } from './Icons';
 import { CategoryIllustration } from './ReceiptSheet';
 import { TickSlider } from './TickSlider';
 import { TxnRow } from './TxnRow';
@@ -104,15 +103,6 @@ export function SpendingViewSheet({
     return CATEGORIES.map((c) => c.name).filter((n) => active.has(n));
   }, [showAllPockets, catBudgets, monthStats.byCat]);
 
-  const monthly = useMemo<Point[]>(() => {
-    const totals = new Map<string, number>();
-    for (const t of txns) totals.set(monthKey(t.date), (totals.get(monthKey(t.date)) ?? 0) + t.amount);
-    return Array.from({ length: 6 }, (_, i) => {
-      const k = addMonths(selectedMonth, i - 5);
-      return { label: monthLabel(k), tick: monthLabel(k, true), value: totals.get(k) ?? 0 };
-    });
-  }, [txns, selectedMonth]);
-
   const weekDays = useMemo(() => {
     const end = addDaysISO(today, weekOffset * 7);
     return Array.from({ length: 7 }, (_, i) => {
@@ -145,7 +135,6 @@ export function SpendingViewSheet({
         ? 'Yesterday'
         : parseISO(activeDay.iso).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
   const monthPct = monthStats.month > 0 ? Math.round((activeDay.total / monthStats.month) * 100) : 0;
-  const remaining = limitTotal - monthStats.month;
 
   const openEditor = (catName: string) => {
     setEditCat(catName);
@@ -359,82 +348,62 @@ export function SpendingViewSheet({
           </div>
         </div>
 
-        {/* Monthly budget bar */}
-        <div className="card pad">
-          <div className="row between">
-            <div>
-              <div className="label-xs">Monthly spending · {monthLabel(selectedMonth, true)}</div>
-              <div className="mcal-total num" style={{ marginTop: 4 }}>{fmt(monthStats.month)}</div>
-            </div>
-            <button type="button" className="rhythm-budget-pill" onClick={onEditBudgets}>
-              <span>{limitTotal > 0 ? `Budget ${fmt(limitTotal)}` : 'Set budget'}</span>
-              <IEdit width={12} />
-            </button>
-          </div>
-          {limitTotal > 0 && (
-            <>
-              <div className="bar thick" style={{ marginTop: 12 }}>
-                <div
-                  style={{
-                    width: `${Math.min(100, (monthStats.month / limitTotal) * 100)}%`,
-                    background: budgetColor((monthStats.month / limitTotal) * 100),
-                  }}
-                />
-              </div>
-              <div className="foot muted" style={{ marginTop: 8 }}>
-                {remaining >= 0 ? `${fmt(remaining)} left in your budget` : `${fmt(Math.abs(remaining))} over your budget`}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Mintday Pockets Grid: Category Budgets */}
-        <section>
-          <div className="section-label">
-            <span>Category budgets</span>
+        {/* Category Budgets (Monthly Split style list — tap to open slider editor) */}
+        <section className="msplit-card" aria-label="Category budgets">
+          <div className="msplit-head">
+            <h3>Category budgets</h3>
             <button type="button" className="link" onClick={() => setShowAllPockets((v) => !v)}>
               {showAllPockets ? 'Show fewer' : 'All categories'} <IChevron width={13} />
             </button>
           </div>
 
-          <div className="pocket-grid">
+          {(() => {
+            const totalBasis = sumCats > 0 ? sumCats : monthStats.month;
+            if (totalBasis <= 0) return null;
+            return (
+              <div className="msplit-bar" aria-hidden="true">
+                {pocketCategories.map((name) => {
+                  const theme = POCKET_THEMES[name] ?? POCKET_THEMES.Other;
+                  const val = sumCats > 0 ? (catBudgets[name] ?? 0) : (monthStats.byCat.get(name) ?? 0);
+                  if (val <= 0) return null;
+                  return <i key={name} style={{ width: `${Math.max(4, (val / totalBasis) * 100)}%`, background: theme.accent }} />;
+                })}
+              </div>
+            );
+          })()}
+
+          <div className="msplit-rows">
             {pocketCategories.map((name) => {
               const theme = POCKET_THEMES[name] ?? POCKET_THEMES.Other;
               const limit = catBudgets[name] ?? 0;
               const spent = monthStats.byCat.get(name) ?? 0;
-              const pct = limit > 0 ? Math.min(100, (spent / limit) * 100) : 0;
+              const over = limit > 0 && spent > limit;
               return (
                 <button
                   key={name}
                   type="button"
-                  className={`pocket-card ${justSavedCat === name ? 'saved-pop' : ''}`}
-                  style={{
-                    ['--pk-bg' as string]: theme.bg,
-                    ['--pk-dark' as string]: theme.darkBg,
-                    ['--pk-ink' as string]: theme.ink,
-                    ['--pk-acc' as string]: theme.accent,
-                  }}
+                  className={`msplit-row ${justSavedCat === name ? 'saved-pop' : ''}`}
                   onClick={() => openEditor(name)}
                 >
-                  <div className="pocket-card-top">
-                    <span className="ellipsis">{name}</span>
-                    <span className="pocket-arrow" aria-hidden="true">↗</span>
-                  </div>
-
-                  <div className="pocket-card-mid">
-                    <div className="pocket-card-amt num">{limit > 0 ? fmtC(limit) : 'Set limit'}</div>
-                    <div className="pocket-card-spent num">{spent > 0 ? `${fmtC(spent)} spent` : 'Tap to adjust'}</div>
-                  </div>
-
-                  <div className="pocket-card-art">
-                    <CategoryIllustration category={name} size={46} />
-                  </div>
-
-                  {limit > 0 && (
-                    <div className="pocket-card-bar">
-                      <div style={{ width: `${pct}%`, background: spent > limit ? 'var(--red)' : theme.accent }} />
+                  <span
+                    className="msplit-ic"
+                    style={{ ['--ms-bg' as string]: theme.bg, ['--ms-dark' as string]: theme.darkBg }}
+                  >
+                    <CategoryIllustration category={name} size={28} />
+                  </span>
+                  <span className="grow">
+                    <div className="t ellipsis" style={{ fontWeight: 650 }}>{name}</div>
+                    <div className="st ellipsis num" style={{ color: over ? 'var(--red)' : undefined }}>
+                      {limit > 0
+                        ? `${fmtC(spent)} spent · ${over ? `${fmtC(spent - limit)} over` : `${fmtC(limit - spent)} left`}`
+                        : spent > 0
+                          ? `${fmtC(spent)} spent · Tap to set limit`
+                          : 'No limit · Tap to set'}
                     </div>
-                  )}
+                  </span>
+                  <span className="msplit-val num" style={{ color: limit > 0 ? undefined : 'var(--tint)' }}>
+                    {limit > 0 ? fmtC(limit) : 'Set'}
+                  </span>
                 </button>
               );
             })}
@@ -467,13 +436,6 @@ export function SpendingViewSheet({
           )}
         </section>
 
-        {/* 6-month trend */}
-        <section>
-          <div className="section-label">Last 6 months</div>
-          <div className="card pad" style={{ paddingTop: 26 }}>
-            <Bars data={monthly} format={fmtC} highlight={monthly.length - 1} height={128} />
-          </div>
-        </section>
       </div>
     </Sheet>
   );

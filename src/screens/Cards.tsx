@@ -3,10 +3,9 @@ import { useNav } from '../lib/nav';
 import { useStore } from '../lib/store';
 import type { CardKind, CardNetwork, PaymentCard, Transaction } from '../lib/types';
 import { FINISHES, cardFinishKey, finishFor, suggestFinish } from '../lib/finishes';
-import { cardLength, daysUntil, detectNetwork, digits, groupCardNumber, luhnValid, maskCardNumber, money, nextDayOfMonth, round2, todayISO } from '../lib/format';
+import { cardLength, daysUntil, detectNetwork, digits, groupCardNumber, luhnValid, money, nextDayOfMonth, round2, todayISO } from '../lib/format';
 import { Logo, fileToDataUrl, hasLogo } from '../lib/logos';
 import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, CBtn } from '../components/ui';
-import { useVerify } from '../components/Verify';
 import { LogoPicker } from '../components/LogoPicker';
 import { IAlert, IBank, IBell, ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, IPlus, ITag, IUser, IWallet } from '../components/Icons';
 
@@ -90,19 +89,21 @@ function BankMark({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Wallet-style card face. `reveal` shows the full number. */
-export function CardVisual({ c, reveal }: { c: PaymentCard; reveal?: boolean }) {
+/** Wallet-style card face. Always shows full card number when unlocked; `reveal` / `revealMeta` reveals expiry and CVV. */
+export function CardVisual({ c, reveal, revealMeta }: { c: PaymentCard; reveal?: boolean; revealMeta?: boolean }) {
   const { data } = useStore();
   const f = finishFor(cardFinishKey(c));
   const light = f.logo === 'dark';
   const bankLogo = hasLogo(c.bank, data.logos) ? <Logo name={c.bank} tone={light ? 'dark' : 'white'} /> : null;
+  const showMeta = !!(reveal || revealMeta);
+  const fullNumber = c.number ? groupCardNumber(c.number) : `•••• •••• •••• ${c.last4}`;
   return (
     <div className="pcard-wrap">
       <div className="pcard" style={{ ['--ink' as string]: c.art ? '#fff' : f.ink }}>
         {c.art ? (
           <>
             <div className="bgl photo" style={{ backgroundImage: `url(${c.art})` }} />
-            <div className="tex" style={{ background: reveal ? 'rgba(0,0,0,.55)' : 'linear-gradient(180deg, transparent 55%, rgba(0,0,0,.55))' }} />
+            <div className="tex" style={{ background: showMeta ? 'rgba(0,0,0,.55)' : 'linear-gradient(180deg, rgba(0,0,0,.15) 0%, rgba(0,0,0,.62) 100%)' }} />
           </>
         ) : (
           <>
@@ -123,16 +124,16 @@ export function CardVisual({ c, reveal }: { c: PaymentCard; reveal?: boolean }) 
             <div className="pc-chip"><ChipSvg /><Nfc /></div>
           )}
           {c.art && <div style={{ marginTop: 'auto' }} />}
-          {reveal && <div className="pc-num">{groupCardNumber(c.number)}</div>}
+          <div className="pc-num">{fullNumber}</div>
           <div className="pc-bottom">
             <div style={{ minWidth: 0 }}>
-              {reveal ? (
+              {showMeta ? (
                 <div className="row" style={{ gap: '5cqi' }}>
                   <div><div className="pc-sub">Valid thru</div><div className="pc-last4">{c.expiry || '—'}</div></div>
                   {c.cvv && <div><div className="pc-sub">CVV</div><div className="pc-last4">{c.cvv}</div></div>}
                 </div>
               ) : (
-                <div className="pc-last4">•••• {c.last4}</div>
+                <div className="pc-sub" style={{ opacity: 0.72 }}>{c.holder || `${c.kind === 'credit' ? 'Credit' : 'Debit'} card`}</div>
               )}
             </div>
             {!c.art && <div className="pc-net"><NetworkMark network={c.network} light={light} /></div>}
@@ -161,18 +162,33 @@ function cycleSpend(c: PaymentCard, txns: Transaction[]) {
     .reduce((a, x) => a + x.amount - x.giftCards.reduce((s, g) => s + g.amount, 0), 0);
 }
 
-/** The card list shows only non-secret details (name, last 4, finish, dues), so it opens without a PIN.
- *  Opening, adding or editing a card asks for the PIN / biometrics, because those show or save secrets. */
 export function Cards() {
-  const { data, vault, lock, requestUnlock } = useStore();
-  const unlock = (reason: string) => requestUnlock(reason);
+  const { data, vault, requestUnlock } = useStore();
   const nav = useNav();
   const { cards, settings, transactions } = data;
   const [kind, setKind] = useState<'all' | CardKind>('all');
   const [form, setForm] = useState<{ open: boolean; edit?: PaymentCard }>({ open: false });
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [pendingAction, setPendingAction] = useState<{ id: string; type: 'copy' | 'show' } | null>(null);
+  const openForm = async (edit?: PaymentCard) => {
+    if (vault !== 'unlocked' && !(await requestUnlock(edit ? 'Unlock to edit this card' : 'Unlock to add a card securely'))) return;
+    setForm({ open: true, edit });
+  };
   useEffect(() => {
     if (nav.intent === 'card') { nav.clearIntent(); openForm(); }
   }, [nav]);
+  useEffect(() => {
+    if (!pendingAction || vault !== 'unlocked') return;
+    const target = cards.find((x) => x.id === pendingAction.id);
+    if (!target) { setPendingAction(null); return; }
+    if (pendingAction.type === 'copy') {
+      if (target.number) copyText(digits(target.number), 'Card number copied');
+    } else {
+      setRevealed((r) => ({ ...r, [target.id]: true }));
+    }
+    setPendingAction(null);
+  }, [pendingAction, vault, cards]);
+
   const [detail, setDetail] = useState<string | null>(null);
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts, decimals: false });
 
@@ -184,15 +200,40 @@ export function Cards() {
   const cycle = useMemo(() => credit.reduce((a, c) => a + cycleSpend(c, transactions), 0), [credit, transactions]);
   const util = limit > 0 ? ((outstanding + cycle) / limit) * 100 : 0;
   const current = detail ? cards.find((c) => c.id === detail) : undefined;
-  const openCard = async (id: string) => { if (await unlock('Unlock to see card details')) setDetail(id); };
-  const openForm = async (edit?: PaymentCard) => { if (await unlock(edit ? 'Unlock to edit this card' : 'Unlock to add a card securely')) setForm({ open: true, edit }); };
+
+  const copyNumber = async (c: PaymentCard) => {
+    if (c.number) {
+      copyText(digits(c.number), 'Card number copied');
+      return;
+    }
+    if (vault === 'locked') {
+      setPendingAction({ id: c.id, type: 'copy' });
+      const ok = await requestUnlock('Unlock to copy encrypted card number');
+      if (!ok) setPendingAction(null);
+      return;
+    }
+    toast('No full card number stored', { kind: 'info' });
+  };
+
+  const toggleMeta = async (c: PaymentCard) => {
+    if (revealed[c.id]) {
+      setRevealed((r) => ({ ...r, [c.id]: false }));
+      return;
+    }
+    if (vault === 'locked' && !c.expiry && !c.cvv) {
+      setPendingAction({ id: c.id, type: 'show' });
+      const ok = await requestUnlock('Unlock to view expiry and CVV');
+      if (!ok) setPendingAction(null);
+      return;
+    }
+    setRevealed((r) => ({ ...r, [c.id]: true }));
+  };
 
   return (
     <div className="screen sv-tab">
       <header className="topbar anim-rise">
         <h1>Cards</h1>
         <div className="actions">
-          {vault === 'unlocked' && <CBtn variant="glass" size="lg" icon={<ILock />} label="Lock card details" onClick={lock} />}
           <CBtn variant="glass" size="lg" icon={<IPlus />} label="Add card" onClick={() => openForm()} />
         </div>
       </header>
@@ -233,9 +274,37 @@ export function Cards() {
               const days = due ? daysUntil(due) : null;
               const owed = c.totalDue ?? 0;
               const over = c.overdue ?? 0;
+              const showMeta = !!revealed[c.id];
               return (
-                <button key={c.id} className="card" style={{ textAlign: 'left', padding: 10 }} onClick={() => openCard(c.id)} aria-label={`${c.bank} ${c.name} ending ${c.last4}`}>
-                  <CardVisual c={c} />
+                <div key={c.id} className="card card-tile" style={{ padding: 10 }}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    className="card-tap"
+                    onClick={() => setDetail(c.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetail(c.id); }
+                    }}
+                    aria-label={`${c.bank} ${c.name} ending ${c.last4}`}
+                  >
+                    <CardVisual c={c} revealMeta={showMeta} />
+                  </div>
+
+                  <div className="card-quick-actions">
+                    <button type="button" className="card-act-btn" onClick={() => copyNumber(c)}>
+                      <ICopy width={15} />
+                      <span>Copy card number</span>
+                    </button>
+                    <button type="button" className={`card-act-btn ${showMeta ? 'on' : ''}`} onClick={() => toggleMeta(c)} aria-pressed={showMeta}>
+                      {showMeta ? <IEyeOff width={15} /> : <IEye width={15} />}
+                      <span>{showMeta ? 'Hide' : 'Show'}</span>
+                    </button>
+                  </div>
+
+                  <div
+                    className="card-tap"
+                    onClick={() => setDetail(c.id)}
+                  >
                   {c.kind === 'credit' ? (
                     <div className="due-strip">
                       <div>
@@ -257,7 +326,8 @@ export function Cards() {
                   ) : (
                     <div className="row between foot muted" style={{ padding: '10px 6px 2px' }}><span>{c.name || c.bank} · Debit</span><span>••{c.last4}</span></div>
                   )}
-                </button>
+                  </div>
+                </div>
               );
             })}
             </div>
@@ -272,9 +342,8 @@ export function Cards() {
 }
 
 function CardDetail({ c, cycle, onClose, onEdit }: { c: PaymentCard; cycle: number; onClose: () => void; onEdit: () => void }) {
-  const { data, saveCard, deleteCard } = useStore();
-  const { verify, element } = useVerify();
-  const [show, setShow] = useState<{ number?: boolean; cvv?: boolean }>({});
+  const { data, vault, requestUnlock, saveCard, deleteCard } = useStore();
+  const [showMeta, setShowMeta] = useState(false);
   const [dues, setDues] = useState(false);
   const cur = data.settings.currency;
   const m = (n?: number) => (n == null ? '—' : money(n, cur));
@@ -282,37 +351,73 @@ function CardDetail({ c, cycle, onClose, onEdit }: { c: PaymentCard; cycle: numb
   const avail = c.creditLimit ? c.creditLimit - (c.totalDue ?? 0) - (c.overdue ?? 0) - cycle : undefined;
   const txCount = data.transactions.filter((t) => t.payment.cardId === c.id).length;
 
-  const toggle = async (k: 'number' | 'cvv') => {
-    if (show[k]) return setShow((s) => ({ ...s, [k]: false }));
-    if (await verify()) setShow((s) => ({ ...s, [k]: true }));
+  const ensureDecrypted = async () => {
+    if (c.number || vault !== 'locked') return true;
+    return requestUnlock('Unlock encrypted card details');
   };
-  const copy = async (v: string, label: string) => {
-    if (await verify()) copyText(v, label);
+
+  const copyNum = async () => {
+    if (!(await ensureDecrypted())) return;
+    if (c.number) copyText(digits(c.number), 'Card number copied');
+    else toast('No full card number stored', { kind: 'info' });
   };
-  const SecretRow = ({ label, value, masked, k, copyVal }: { label: string; value: string; masked: string; k: 'number' | 'cvv'; copyVal: string }) => (
-    <div className="cell">
-      <span className="grow">
-        <div className="st" style={{ marginTop: 0 }}>{label}</div>
-        <div className="mono" style={{ fontSize: 17, marginTop: 2 }}>{show[k] ? value : masked}</div>
-      </span>
-      <button className="glass-btn" style={{ width: 36, height: 36, background: 'var(--fill)', color: 'var(--tint)' }} onClick={() => toggle(k)} aria-label={show[k] ? `Hide ${label}` : `Show ${label}`}>
-        {show[k] ? <IEyeOff width={18} /> : <IEye width={18} />}
-      </button>
-      <button className="glass-btn" style={{ width: 36, height: 36, background: 'var(--fill)', color: 'var(--tint)' }} onClick={() => copy(copyVal, `${label} copied`)} aria-label={`Copy ${label}`}>
-        <ICopy width={18} />
-      </button>
-    </div>
-  );
+
+  const copyCvv = async () => {
+    if (!(await ensureDecrypted())) return;
+    if (c.cvv) copyText(c.cvv, 'CVV copied');
+  };
+
+  const toggleShowMeta = async () => {
+    if (showMeta) return setShowMeta(false);
+    if (await ensureDecrypted()) setShowMeta(true);
+  };
 
   return (
     <Sheet open onClose={onClose} title={c.name || c.bank} actions={<EditBtn onClick={onEdit} />}>
       <div className="stack-lg">
-        <CardVisual c={c} reveal={!!show.number} />
+        <CardVisual c={c} revealMeta={showMeta} />
+
+        <div className="card-quick-actions" style={{ marginTop: -4 }}>
+          <button type="button" className="card-act-btn" onClick={copyNum}>
+            <ICopy width={15} />
+            <span>Copy card number</span>
+          </button>
+          <button type="button" className={`card-act-btn ${showMeta ? 'on' : ''}`} onClick={toggleShowMeta} aria-pressed={showMeta}>
+            {showMeta ? <IEyeOff width={15} /> : <IEye width={15} />}
+            <span>{showMeta ? 'Hide' : 'Show'}</span>
+          </button>
+        </div>
 
         <Group header="Card details">
-          <SecretRow label="Card number" k="number" value={groupCardNumber(c.number)} masked={maskCardNumber(c.number)} copyVal={digits(c.number)} />
-          {c.cvv && <SecretRow label="CVV" k="cvv" value={c.cvv} masked="•••" copyVal={c.cvv} />}
-          <NavRow title="Expiry" value={c.expiry || '—'} />
+          <div className="cell">
+            <span className="grow">
+              <div className="st" style={{ marginTop: 0 }}>Card number</div>
+              <div className="mono" style={{ fontSize: 17, marginTop: 2 }}>{c.number ? groupCardNumber(c.number) : `•••• •••• •••• ${c.last4}`}</div>
+            </span>
+            <button className="glass-btn" style={{ width: 36, height: 36, background: 'var(--fill)', color: 'var(--tint)' }} onClick={copyNum} aria-label="Copy Card number">
+              <ICopy width={18} />
+            </button>
+          </div>
+          <div className="cell">
+            <span className="grow">
+              <div className="st" style={{ marginTop: 0 }}>Expiry</div>
+              <div className="mono" style={{ fontSize: 17, marginTop: 2 }}>{showMeta ? (c.expiry || '—') : '••/••'}</div>
+            </span>
+            <button className="glass-btn" style={{ width: 36, height: 36, background: 'var(--fill)', color: 'var(--tint)' }} onClick={toggleShowMeta} aria-label={showMeta ? 'Hide expiry and CVV' : 'Show expiry and CVV'}>
+              {showMeta ? <IEyeOff width={18} /> : <IEye width={18} />}
+            </button>
+          </div>
+          {c.cvv && (
+            <div className="cell">
+              <span className="grow">
+                <div className="st" style={{ marginTop: 0 }}>CVV</div>
+                <div className="mono" style={{ fontSize: 17, marginTop: 2 }}>{showMeta ? c.cvv : '•••'}</div>
+              </span>
+              <button className="glass-btn" style={{ width: 36, height: 36, background: 'var(--fill)', color: 'var(--tint)' }} onClick={copyCvv} aria-label="Copy CVV">
+                <ICopy width={18} />
+              </button>
+            </div>
+          )}
           <NavRow title="Name on card" value={c.holder || '—'} />
           <NavRow title="Type" value={`${c.kind === 'credit' ? 'Credit' : 'Debit'} · ${c.network}`} />
         </Group>
@@ -342,7 +447,6 @@ function CardDetail({ c, cycle, onClose, onEdit }: { c: PaymentCard; cycle: numb
         <DeleteRow label="Delete card" onConfirm={async () => { await deleteCard(c.id); toast('Card deleted', { kind: 'info' }); onClose(); }} />
       </div>
       {dues && <DuesSheet c={c} onClose={() => setDues(false)} />}
-      {element}
     </Sheet>
   );
 }

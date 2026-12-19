@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from './lib/store';
 import { NavCtx, type Intent, type Nav, type SpendDraft, type Tab } from './lib/nav';
-import { todayISO } from './lib/format';
 import { toast } from './components/ui';
 import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
 import { ReceiptSheet } from './components/ReceiptSheet';
-import { TodoSheet, sortTodos } from './components/Todos';
+import { TodoSheet } from './components/Todos';
 import { MigrateScreen, UnlockSheet } from './screens/Lock';
 import { MessagesSheet } from './screens/Messages';
 import { Home } from './screens/Home';
@@ -64,10 +63,6 @@ export default function App() {
   const [intent, setIntent] = useState<Intent>(null);
   const [highlightedTxnId, setHighlightedTxnId] = useState<string | null>(null);
   const flashTimer = useRef<number>(0);
-
-  const today = todayISO();
-  const openTodos = useMemo(() => sortTodos((data.todos ?? []).filter((t) => !t.done)), [data.todos]);
-  const dueTodos = useMemo(() => openTodos.filter((t) => t.due && t.due <= today).length, [openTodos, today]);
 
   // Bank SMS handed over by an iOS Shortcut: …/spendvault/#sms=<url-encoded message>
   useEffect(() => {
@@ -154,10 +149,6 @@ export default function App() {
         tab={tab}
         onChange={go}
         onAddSpend={() => nav.newSpend()}
-        onOpenTodos={() => setTodoOpen(true)}
-        onOpenScanner={() => go('scan')}
-        todoOpenCount={openTodos.length}
-        todoDueCount={dueTodos}
       />
       {activeReceipt && (
         <ReceiptSheet
