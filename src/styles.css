@@ -2598,7 +2598,13 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .mcal2-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 3.5px;
+  justify-items: center;
+  row-gap: 5px;
+  column-gap: 2px;
+}
+.mcal2-empty {
+  width: 28px;
+  height: 28px;
 }
 .mcal2-wd {
   text-align: center;
@@ -2610,10 +2616,11 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 }
 .mcal2-d {
   position: relative;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 0;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: color-mix(in srgb, var(--fill) 78%, transparent);
   color: var(--label-2);
   display: grid;
@@ -2658,13 +2665,13 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 }
 .mcal2-fx {
   position: absolute;
-  right: 3px;
-  top: 3px;
-  width: 4.5px;
-  height: 4.5px;
+  right: 0;
+  top: 0;
+  width: 5px;
+  height: 5px;
   border-radius: 99px;
   background: var(--indigo);
-  box-shadow: 0 0 0 1px var(--card);
+  box-shadow: 0 0 0 1.5px var(--card);
 }
 .mcal2-fx.inline {
   position: static;
@@ -2682,8 +2689,8 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   font-weight: 600;
   color: var(--label-3);
 }
-.mcal2-lg-swatches { display: flex; gap: 3px; }
-.mcal2-lg-swatches i { width: 10px; height: 5px; border-radius: 99px; }
+.mcal2-lg-swatches { display: flex; gap: 4px; align-items: center; }
+.mcal2-lg-swatches i { width: 8px; height: 8px; border-radius: 999px; }
 .mcal2-lg-swatches i[data-l='1'] { background: var(--m1); }
 .mcal2-lg-swatches i[data-l='2'] { background: var(--m2); }
 .mcal2-lg-swatches i[data-l='3'] { background: var(--m3); }
