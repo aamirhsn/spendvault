@@ -2356,7 +2356,7 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   flex: none;
 }
 
-/* Home symmetric quick-action pills (To-do & MCC scanner) */
+/* Home symmetric colored quick-action buttons (To-do & MCC scanner) */
 .qa-strip {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2365,42 +2365,45 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .qa-pill {
   display: flex;
   align-items: center;
-  gap: 11px;
-  height: 68px;
+  gap: 10px;
+  height: 66px;
   min-width: 0;
   padding: 0 12px;
   border-radius: 20px;
-  background: var(--card);
-  color: var(--label);
   text-align: left;
-  box-shadow: inset 0 0 0 0.5px var(--sep), 0 4px 14px -10px rgba(0, 0, 0, 0.16);
-  transition: transform 0.2s var(--spring), background 0.2s ease;
+  transition: transform 0.2s var(--spring), filter 0.2s ease;
 }
 .qa-pill:active { transform: scale(0.965); }
+.qa-pill-todo {
+  background: linear-gradient(145deg, #fff0c2 0%, #ffe29a 100%);
+  color: #3a2604;
+}
+.qa-pill-scan {
+  background: linear-gradient(145deg, #e4e4ff 0%, #d0d3ff 100%);
+  color: #1f1e56;
+}
+:root[data-theme='dark'] .qa-pill-todo {
+  background: linear-gradient(145deg, #423210 0%, #523e14 100%);
+  color: #ffefc4;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+:root[data-theme='dark'] .qa-pill-scan {
+  background: linear-gradient(145deg, #242352 0%, #2f2d6b 100%);
+  color: #e7e8ff;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
 .qa-ic {
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
   flex: none;
+  color: #fff;
+  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.25);
 }
-.qa-ic-todo {
-  background: color-mix(in srgb, var(--orange) 15%, transparent);
-  color: #d97706;
-}
-.qa-ic-scan {
-  background: color-mix(in srgb, var(--indigo) 14%, transparent);
-  color: var(--indigo);
-}
-:root[data-theme='dark'] .qa-ic-todo {
-  background: color-mix(in srgb, var(--orange) 22%, transparent);
-  color: #ffb84d;
-}
-:root[data-theme='dark'] .qa-ic-scan {
-  background: color-mix(in srgb, var(--indigo) 26%, transparent);
-  color: #9da0ff;
-}
+.qa-ic-todo { background: linear-gradient(145deg, #ffae2b, #f07b00); }
+.qa-ic-scan { background: linear-gradient(145deg, #6e6bff, #4e4ad6); }
 .qa-txt {
   display: flex;
   flex-direction: column;
@@ -2411,7 +2414,7 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .qa-txt b {
   font-family: var(--display);
   font-size: 14.5px;
-  font-weight: 750;
+  font-weight: 800;
   letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
@@ -2419,27 +2422,52 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 }
 .qa-txt small {
   font-size: 12px;
-  font-weight: 550;
-  color: var(--label-2);
+  font-weight: 600;
+  opacity: 0.72;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .qa-txt small.due {
-  color: var(--red);
-  font-weight: 650;
+  color: #b42318;
+  opacity: 1;
+  font-weight: 700;
 }
+:root[data-theme='dark'] .qa-txt small.due { color: #ff9c94; }
 .qa-chev {
-  color: var(--label-3);
+  opacity: 0.55;
   flex: none;
 }
 
-/* Modern Revamped Month Calendar (mcal2) */
+/* One-time legacy card restore banner */
+.card-restore-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  text-align: left;
+  background: color-mix(in srgb, var(--tint) 11%, var(--card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 28%, transparent);
+}
+.card-restore-banner b { display: block; font-size: 14.5px; font-weight: 750; color: var(--label); }
+.card-restore-banner small { display: block; font-size: 12px; color: var(--label-2); margin-top: 2px; line-height: 1.35; }
+.card-restore-cta {
+  padding: 7px 13px;
+  border-radius: 99px;
+  background: var(--tint);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 750;
+  flex: none;
+}
+
+/* Compact Modern Month Calendar (mcal2) */
 .mcal2 {
   position: relative;
   overflow: hidden;
-  padding: 18px 16px 15px;
-  border-radius: 26px;
+  padding: 13px 13px 11px;
+  border-radius: 22px;
   background: var(--card);
   box-shadow: inset 0 0 0 0.5px var(--sep), 0 10px 28px -18px rgba(0, 0, 0, 0.25);
   --tone: var(--tint);
@@ -2473,18 +2501,18 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 8px;
 }
 .mcal2-title-col { min-width: 0; }
 .mcal2-eyebrow {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-family: var(--display);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--label-2);
 }
@@ -2492,14 +2520,14 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .mcal2-dot { opacity: 0.45; }
 .mcal2-total {
   font-family: var(--display);
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 800;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.035em;
   line-height: 1.08;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 .mcal2-total small {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--label-2);
   letter-spacing: -0.015em;
@@ -2507,11 +2535,11 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .mcal2-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  gap: 5px;
+  padding: 4px 9px;
   border-radius: 99px;
   font-family: var(--display);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 750;
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 13%, transparent);
@@ -2519,25 +2547,25 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 }
 .mcal2-pill::before {
   content: '';
-  width: 6.5px;
-  height: 6.5px;
+  width: 6px;
+  height: 6px;
   border-radius: 99px;
   background: var(--tone);
 }
 .mcal2-cta {
-  padding: 5px 11px;
+  padding: 4px 10px;
   border-radius: 99px;
   background: color-mix(in srgb, var(--tint) 13%, transparent);
   color: var(--tint);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
 
-.mcal2-pace { margin-bottom: 14px; }
+.mcal2-pace { margin-bottom: 9px; }
 .mcal2-pace-track {
   position: relative;
-  height: 7px;
+  height: 5px;
   border-radius: 99px;
   background: var(--fill);
   overflow: visible;
@@ -2550,9 +2578,9 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 }
 .mcal2-pace-mark {
   position: absolute;
-  top: -3px;
-  width: 2.5px;
-  height: 13px;
+  top: -2.5px;
+  width: 2px;
+  height: 10px;
   border-radius: 2px;
   background: var(--label);
   opacity: 0.72;
@@ -2561,8 +2589,8 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .mcal2-pace-meta {
   display: flex;
   justify-content: space-between;
-  margin-top: 5px;
-  font-size: 11px;
+  margin-top: 3px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--label-2);
 }
@@ -2570,28 +2598,28 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .mcal2-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 5px;
+  gap: 3.5px;
 }
 .mcal2-wd {
   text-align: center;
   font-family: var(--display);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 750;
   color: var(--label-3);
-  padding-bottom: 3px;
+  padding-bottom: 1px;
 }
 .mcal2-d {
   position: relative;
-  height: 36px;
+  height: 26px;
   border: 0;
   padding: 0;
-  border-radius: 11px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--fill) 78%, transparent);
   color: var(--label-2);
   display: grid;
   place-items: center;
   font-family: var(--display);
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   transition: transform 0.16s var(--spring), box-shadow 0.16s ease;
 }
@@ -2618,22 +2646,22 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 }
 .mcal2-today-dot {
   position: absolute;
-  bottom: 4px;
-  width: 4px;
-  height: 4px;
+  bottom: 2px;
+  width: 3px;
+  height: 3px;
   border-radius: 99px;
   background: currentColor;
   opacity: 0.75;
 }
 .mcal2-fx {
   position: absolute;
-  right: 4px;
-  top: 4px;
-  width: 5px;
-  height: 5px;
+  right: 3px;
+  top: 3px;
+  width: 4.5px;
+  height: 4.5px;
   border-radius: 99px;
   background: var(--indigo);
-  box-shadow: 0 0 0 1.5px var(--card);
+  box-shadow: 0 0 0 1px var(--card);
 }
 .mcal2-fx.inline {
   position: static;
@@ -2645,14 +2673,14 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .mcal2-legend {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 13px;
-  font-size: 11px;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--label-3);
 }
 .mcal2-lg-swatches { display: flex; gap: 3px; }
-.mcal2-lg-swatches i { width: 12px; height: 6px; border-radius: 99px; }
+.mcal2-lg-swatches i { width: 10px; height: 5px; border-radius: 99px; }
 .mcal2-lg-swatches i[data-l='1'] { background: var(--m1); }
 .mcal2-lg-swatches i[data-l='2'] { background: var(--m2); }
 .mcal2-lg-swatches i[data-l='3'] { background: var(--m3); }
@@ -2664,10 +2692,10 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 11px 12px;
-  border-radius: 16px;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
   background: color-mix(in srgb, var(--fill) 62%, transparent);
 }
 .mcal2-sel, .mcal2-left {
@@ -2678,27 +2706,27 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .mcal2-left { text-align: right; flex: none; }
 .mcal2-sel b, .mcal2-left b {
   font-family: var(--display);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: -0.015em;
 }
 .mcal2-left b.neg { color: var(--red); }
 .mcal2-sel span, .mcal2-left span {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--label-2);
-  margin-top: 1px;
+  margin-top: 0;
 }
 .mcal2-fixed {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   width: 100%;
-  margin-top: 10px;
-  padding: 8px 11px;
-  border-radius: 12px;
+  margin-top: 7px;
+  padding: 6px 10px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--indigo) 10%, transparent);
   color: var(--label-2);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   text-align: left;
 }

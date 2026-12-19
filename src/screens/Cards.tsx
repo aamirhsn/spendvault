@@ -163,16 +163,48 @@ function cycleSpend(c: PaymentCard, txns: Transaction[]) {
 }
 
 export function Cards() {
-  const { data } = useStore();
+  const { data, vault, requestUnlock } = useStore();
   const nav = useNav();
   const { cards, settings, transactions } = data;
   const [kind, setKind] = useState<'all' | CardKind>('all');
   const [form, setForm] = useState<{ open: boolean; edit?: PaymentCard }>({ open: false });
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const openForm = (edit?: PaymentCard) => setForm({ open: true, edit });
+  const [migrated, setMigrated] = useState(() => {
+    try { return localStorage.getItem('sv-cards-migrated') === '1'; } catch { return false; }
+  });
+  const [pendingAction, setPendingAction] = useState<{ id: string; type: 'copy' | 'show' } | null>(null);
+  const needsLegacyRestore = vault === 'locked' && !migrated && cards.some((c) => !c.number || (!c.expiry && !c.cvv));
+
+  const restoreLegacy = async () => {
+    const ok = await requestUnlock('Unlock once to restore your saved card details');
+    if (ok) {
+      setMigrated(true);
+      toast('Card details restored', { detail: 'Now stored encrypted on this device without needing a lock.' });
+    }
+    return ok;
+  };
+
+  const openForm = async (edit?: PaymentCard) => {
+    if (edit && vault === 'locked' && !migrated && (!edit.number || (!edit.expiry && !edit.cvv))) {
+      if (!(await restoreLegacy())) return;
+    }
+    setForm({ open: true, edit });
+  };
   useEffect(() => {
     if (nav.intent === 'card') { nav.clearIntent(); openForm(); }
   }, [nav]);
+  useEffect(() => {
+    if (!pendingAction || vault !== 'unlocked') return;
+    setMigrated(true);
+    const target = cards.find((x) => x.id === pendingAction.id);
+    if (!target) { setPendingAction(null); return; }
+    if (pendingAction.type === 'copy') {
+      if (target.number) copyText(digits(target.number), 'Card number copied');
+    } else if (target.expiry || target.cvv) {
+      setRevealed((r) => ({ ...r, [target.id]: true }));
+    }
+    setPendingAction(null);
+  }, [pendingAction, vault, cards]);
 
   const [detail, setDetail] = useState<string | null>(null);
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts, decimals: false });
@@ -186,21 +218,33 @@ export function Cards() {
   const util = limit > 0 ? ((outstanding + cycle) / limit) * 100 : 0;
   const current = detail ? cards.find((c) => c.id === detail) : undefined;
 
-  const copyNumber = (c: PaymentCard) => {
+  const copyNumber = async (c: PaymentCard) => {
     if (c.number) {
       copyText(digits(c.number), 'Card number copied');
       return;
     }
-    toast('No full card number stored', { kind: 'info', detail: 'Edit the card to save it, or unlock once in Settings if saved under an old PIN.' });
+    if (vault === 'locked' && !migrated) {
+      setPendingAction({ id: c.id, type: 'copy' });
+      const ok = await requestUnlock('Unlock once to restore saved card number');
+      if (!ok) setPendingAction(null);
+      return;
+    }
+    toast('No full card number stored', { kind: 'info' });
   };
 
-  const toggleMeta = (c: PaymentCard) => {
+  const toggleMeta = async (c: PaymentCard) => {
     if (revealed[c.id]) {
       setRevealed((r) => ({ ...r, [c.id]: false }));
       return;
     }
     if (!c.expiry && !c.cvv) {
-      toast('No expiry or CVV saved', { kind: 'info', detail: 'Edit the card to add them, or unlock once in Settings if saved under an old PIN.' });
+      if (vault === 'locked' && !migrated) {
+        setPendingAction({ id: c.id, type: 'show' });
+        const ok = await requestUnlock('Unlock once to restore saved expiry & CVV');
+        if (!ok) setPendingAction(null);
+        return;
+      }
+      toast('No expiry or CVV saved', { kind: 'info' });
       return;
     }
     setRevealed((r) => ({ ...r, [c.id]: true }));
@@ -216,6 +260,15 @@ export function Cards() {
       </header>
 
       <div className="stack-lg">
+        {needsLegacyRestore && (
+          <button type="button" className="group card-restore-banner anim-rise" onClick={restoreLegacy}>
+            <span className="grow">
+              <b>Restore saved card details</b>
+              <small>Your numbers, expiry &amp; CVVs are safely stored under your old PIN. Tap once to move them over permanently.</small>
+            </span>
+            <span className="card-restore-cta">Restore</span>
+          </button>
+        )}
         {credit.length > 0 && (
           <div className="sv-hero-card sv-hero-indigo anim-rise d1">
             <div className="row between">
@@ -313,12 +366,12 @@ export function Cards() {
       </div>
 
       {form.open && <CardForm edit={form.edit} onClose={() => setForm({ open: false })} />}
-      {current && <CardDetail c={current} cycle={cycleSpend(current, transactions)} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); openForm(current); }} />}
+      {current && <CardDetail c={current} cycle={cycleSpend(current, transactions)} onCopy={() => copyNumber(current)} onRestore={needsLegacyRestore ? restoreLegacy : undefined} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); openForm(current); }} />}
     </div>
   );
 }
 
-function CardDetail({ c, cycle, onClose, onEdit }: { c: PaymentCard; cycle: number; onClose: () => void; onEdit: () => void }) {
+function CardDetail({ c, cycle, onCopy, onRestore, onClose, onEdit }: { c: PaymentCard; cycle: number; onCopy: () => void; onRestore?: () => Promise<boolean>; onClose: () => void; onEdit: () => void }) {
   const { data, saveCard, deleteCard } = useStore();
   const [showMeta, setShowMeta] = useState(false);
   const [dues, setDues] = useState(false);
@@ -329,16 +382,21 @@ function CardDetail({ c, cycle, onClose, onEdit }: { c: PaymentCard; cycle: numb
   const txCount = data.transactions.filter((t) => t.payment.cardId === c.id).length;
 
   const copyNum = () => {
-    if (c.number) copyText(digits(c.number), 'Card number copied');
-    else toast('No full card number stored', { kind: 'info', detail: 'Edit the card to save it, or unlock once in Settings if saved under an old PIN.' });
+    onCopy();
   };
 
-  const copyCvv = () => {
+  const copyCvv = async () => {
+    if (!c.cvv && onRestore) { await onRestore(); return; }
     if (c.cvv) copyText(c.cvv, 'CVV copied');
   };
 
-  const toggleShowMeta = () => {
-    setShowMeta((s) => !s);
+  const toggleShowMeta = async () => {
+    if (showMeta) return setShowMeta(false);
+    if (!c.expiry && !c.cvv && onRestore) {
+      if (await onRestore()) setShowMeta(true);
+      return;
+    }
+    setShowMeta(true);
   };
 
   return (

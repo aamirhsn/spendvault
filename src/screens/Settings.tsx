@@ -6,8 +6,6 @@ import { todayISO } from '../lib/format';
 import type { Settings } from '../lib/types';
 import { FieldRow, Group, NavRow, Segmented, Sheet, Toggle, bioName, toast } from '../components/ui';
 import { isAndroid, smsPermission } from '../lib/native';
-import { BudgetsSheet } from '../components/Budgets';
-import { money } from '../lib/format';
 import { paymentLabel } from '../components/TxnRow';
 import { IDownload, IFace, IKey, ILock, IMessage, IRule, ITimer, ITrash, IUpload, IWallet } from '../components/Icons';
 import { PinPad } from './Lock';
@@ -35,7 +33,6 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
   const s = data.settings;
   const [panel, setPanel] = useState<Panel>(null);
   const [bioAvail, setBioAvail] = useState<boolean | null>(null);
-  const [budgets, setBudgets] = useState(false);
 
   useEffect(() => {
     platformAuthenticatorAvailable().then(setBioAvail);
@@ -53,7 +50,6 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
               {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
             </select>
           </FieldRow>
-          <NavRow title="Budgets" value={s.monthlyBudget ? money(s.monthlyBudget, s.currency, { decimals: false }) : Object.keys(s.categoryBudgets ?? {}).length ? `${Object.keys(s.categoryBudgets).length} categories` : 'Off'} onClick={() => setBudgets(true)} />
           <FieldRow label="Appearance">
             <select value={s.theme} onChange={(e) => set({ theme: e.target.value as Settings['theme'] })}>
               <option value="system">Automatic</option><option value="light">Light</option><option value="dark">Dark</option>
@@ -134,7 +130,6 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       {panel === 'csv' && <CsvPanel onClose={() => setPanel(null)} />}
       {panel === 'wipe' && <WipePanel onClose={() => setPanel(null)} />}
       {panel === 'rules' && <RulesSheet onClose={() => setPanel(null)} />}
-      <BudgetsSheet open={budgets} onClose={() => setBudgets(false)} />
     </Sheet>
   );
 }

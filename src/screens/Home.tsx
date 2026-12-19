@@ -194,9 +194,9 @@ export function Home() {
           />
         </div>
 
-        {/* SYMMETRIC QUICK-ACTION ROW: TO-DO + MCC SCANNER */}
+        {/* SYMMETRIC COLORED QUICK-ACTION ROW: TO-DO + MCC SCANNER */}
         <div className="qa-strip anim-rise d1">
-          <button type="button" className="qa-pill" onClick={nav.openTodos} aria-label="Open to-do list">
+          <button type="button" className="qa-pill qa-pill-todo" onClick={nav.openTodos} aria-label="Open to-do list">
             <span className="qa-ic qa-ic-todo" aria-hidden="true">
               <IChecklist width={19} height={19} />
             </span>
@@ -209,7 +209,7 @@ export function Home() {
             <IChevron className="qa-chev" width={14} height={14} />
           </button>
 
-          <button type="button" className="qa-pill" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
+          <button type="button" className="qa-pill qa-pill-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
             <span className="qa-ic qa-ic-scan" aria-hidden="true">
               <IScan width={19} height={19} />
             </span>

@@ -189,7 +189,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setVault('unlocked');
     // Migrate legacy PIN-locked card fields into device-key encrypted open storage,
     // and backfill public code tails for gift cards saved before they existed.
-    if (hadLegacyCards || dataRef.current.giftCards.some((g) => g.code && !g.codeTail)) flush();
+    if (hadLegacyCards || dataRef.current.giftCards.some((g) => g.code && !g.codeTail)) await flush();
+    try { localStorage.setItem('sv-cards-migrated', '1'); } catch { /* ignore */ }
   }, [flush]);
 
   const lock = useCallback(() => {
