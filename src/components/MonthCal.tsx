@@ -61,8 +61,6 @@ export function MonthCal(p: {
   const iso = (d: number) => `${monthKey}-${String(d).padStart(2, '0')}`;
   const remaining = p.limit - p.spent;
   const expected = (p.limit * dom) / dim;
-  const pacePct = Math.min(100, Math.max(0, (dom / dim) * 100));
-  const spentPct = p.limit > 0 ? Math.min(100, Math.max(0, (p.spent / p.limit) * 100)) : 0;
   const dailyLeft = remaining > 0 ? remaining / Math.max(1, daysLeft) : 0;
   const tone = !p.limit ? 'none' : remaining < 0 ? 'bad' : p.spent > expected * 1.1 ? 'warn' : 'good';
   const label = { none: '', bad: 'Over budget', warn: 'Fast pace', good: 'On track' }[tone];
@@ -95,19 +93,6 @@ export function MonthCal(p: {
           </button>
         )}
       </div>
-
-      {p.limit > 0 && (
-        <div className="mcal2-pace" aria-label={`Spent ${Math.round(spentPct)}% of budget`}>
-          <div className="mcal2-pace-track">
-            <div className="mcal2-pace-fill" style={{ width: `${spentPct}%` }} />
-            <span className="mcal2-pace-mark" style={{ left: `${pacePct}%` }} title={`Expected pace on day ${dom}`} />
-          </div>
-          <div className="mcal2-pace-meta">
-            <span>{Math.round(spentPct)}% used</span>
-            <span>Day {dom} of {dim}</span>
-          </div>
-        </div>
-      )}
 
       <div className="mcal2-grid" role="grid" aria-label={`${monthName} daily spending`}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (

@@ -204,54 +204,42 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
           {error && <div className="sf-err">{error}</div>}
         </div>
 
-        {/* Sleek Structured Metadata Controls */}
-        <div className="sf-meta">
-          <button type="button" className="sf-tile" onClick={() => setPicker('pay')}>
-            <span className="sf-tile-ic">
+        {/* Pill-shaped Metadata Controls */}
+        <div className="sf-pills">
+          <button type="button" className="sf-pill" onClick={() => setPicker('pay')}>
+            <span className="sf-pill-ic">
               {ptype === 'card' && selCard ? (
-                <span className="mini-card" style={{ background: finishFor(cardFinishKey(selCard)).bg, width: 26, height: 17, borderRadius: 4 }} />
+                <span className="mini-card" style={{ background: finishFor(cardFinishKey(selCard)).bg, width: 22, height: 15, borderRadius: 4 }} />
               ) : (
                 payIcon[ptype]
               )}
             </span>
-            <span className="sf-tile-txt">
-              <small>Paid with</small>
-              <b className="ellipsis">{payLabel}</b>
-            </span>
+            <span className="ellipsis">{payLabel}</span>
           </button>
 
-          <button type="button" className="sf-tile" onClick={() => setPicker('date')}>
-            <span className="sf-tile-ic date"><ICalendar width={17} /></span>
-            <span className="sf-tile-txt">
-              <small>Date</small>
-              <b className="ellipsis">{dateLabel}</b>
-            </span>
+          <button type="button" className="sf-pill" onClick={() => setPicker('date')}>
+            <span className="sf-pill-ic date"><ICalendar width={15} /></span>
+            <span className="ellipsis">{dateLabel}</span>
           </button>
 
           {merchants.length > 0 && (
-            <button type="button" className={`sf-tile ${merchant ? 'on' : ''}`} onClick={() => setPicker('merchant')}>
-              <span className="sf-tile-ic merchant"><IStore width={17} /></span>
-              <span className="sf-tile-txt">
-                <small>Merchant</small>
-                <b className="ellipsis">{merchant ? merchant.name || merchant.vpa : 'Optional'}</b>
-              </span>
+            <button type="button" className={`sf-pill ${merchant ? 'on' : 'ghost'}`} onClick={() => setPicker('merchant')}>
+              <span className="sf-pill-ic merchant"><IStore width={15} /></span>
+              <span className="ellipsis">{merchant ? merchant.name || merchant.vpa : 'Merchant'}</span>
             </button>
           )}
 
           {hasGiftOptions && (
-            <button type="button" className={`sf-tile ${useGift && chosenGifts.length ? 'on' : ''}`} onClick={() => setPicker('gift')}>
-              <span className="sf-tile-ic gift"><IGift width={17} /></span>
-              <span className="sf-tile-txt">
-                <small>Gift card</small>
-                <b className="ellipsis">
-                  {useGift && chosenGifts.length
-                    ? giftSum > 0
-                      ? fmt(giftSum)
-                      : chosenGifts.length === 1
-                        ? giftName(chosenGifts[0])
-                        : `${chosenGifts.length} cards`
-                    : 'Split pay'}
-                </b>
+            <button type="button" className={`sf-pill ${useGift && chosenGifts.length ? 'on' : 'ghost'}`} onClick={() => setPicker('gift')}>
+              <span className="sf-pill-ic gift"><IGift width={15} /></span>
+              <span className="ellipsis">
+                {useGift && chosenGifts.length
+                  ? giftSum > 0
+                    ? fmt(giftSum)
+                    : chosenGifts.length === 1
+                      ? giftName(chosenGifts[0])
+                      : `${chosenGifts.length} gifts`
+                  : 'Gift card'}
               </span>
             </button>
           )}

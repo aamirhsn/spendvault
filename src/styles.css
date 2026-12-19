@@ -711,22 +711,53 @@ button.cell:active, a.cell:active { background: var(--fill); }
    scroll-edge fade so content dissolves under the bar instead of colliding with it. */
 .tabbar-wrap::before {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: -1; pointer-events: none;
-  height: calc(var(--tabbar-h) + var(--safe-b) + 22px);
-  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 72%, transparent) 45%, var(--bg));
+  height: calc(var(--tabbar-h) + var(--safe-b) + 14px);
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 28%, transparent) 60%, color-mix(in srgb, var(--bg) 52%, transparent));
 }
+/* True Liquid Glass floating dock */
 .tabbar.liquid, .fab.liquid {
-  background: rgba(255, 255, 255, 0.84);
-  -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
-  border: 0.5px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 14px 34px -8px rgba(15, 23, 42, 0.28), 0 3px 10px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.16) 40%, rgba(255, 255, 255, 0.08) 68%, rgba(255, 255, 255, 0.38) 100%),
+    rgba(255, 255, 255, 0.24);
+  -webkit-backdrop-filter: blur(22px) saturate(210%) brightness(1.06);
+  backdrop-filter: blur(22px) saturate(210%) brightness(1.06);
+  border: 0.75px solid rgba(255, 255, 255, 0.62);
+  box-shadow:
+    0 18px 40px -12px rgba(15, 23, 42, 0.28),
+    0 4px 12px -2px rgba(15, 23, 42, 0.1),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.42),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.38),
+    0 0 0 0.5px rgba(15, 23, 42, 0.08);
 }
-.tab { color: var(--label); }
+.tab { color: rgba(15, 23, 30, 0.72); }
 .tab.active { color: var(--tint); }
-.tab-lens { background: color-mix(in srgb, var(--tint) 16%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--tint) 25%, transparent); }
+.tab-lens {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.36) 100%);
+  box-shadow:
+    0 4px 14px -4px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.7);
+}
 :root[data-theme='dark'] .tabbar.liquid, :root[data-theme='dark'] .fab.liquid {
-  background: rgba(36, 36, 40, 0.86);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.7), 0 3px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 42%, rgba(255, 255, 255, 0.02) 70%, rgba(255, 255, 255, 0.1) 100%),
+    rgba(24, 26, 32, 0.4);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 20px 44px -12px rgba(0, 0, 0, 0.72),
+    0 4px 14px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+:root[data-theme='dark'] .tab { color: rgba(240, 245, 248, 0.72); }
+:root[data-theme='dark'] .tab.active { color: var(--tint); }
+:root[data-theme='dark'] .tab-lens {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.09) 100%);
+  box-shadow:
+    0 4px 14px -4px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
 }
 
 
@@ -2356,87 +2387,144 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   flex: none;
 }
 
-/* Home symmetric colored quick-action buttons (To-do & MCC scanner) */
-.qa-strip {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+/* Compact Home header with Logo + Greeting side by side */
+.sv-topbar-compact { margin: 4px 2px 14px; }
+.sv-brand-greet { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.sv-brand-greet h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.qa-pill {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 66px;
-  min-width: 0;
-  padding: 0 12px;
+.sv-brand-greet p {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--label-2);
+  line-height: 1.2;
+}
+
+/* Separate Budget Pace card below Calendar */
+.bprog-card {
+  width: 100%;
+  padding: 13px 14px 12px;
   border-radius: 20px;
   text-align: left;
-  transition: transform 0.2s var(--spring), filter 0.2s ease;
+  background: var(--card);
+  color: var(--label);
+  box-shadow: inset 0 0 0 0.5px var(--sep);
+  --tone: var(--tint);
+  transition: transform 0.18s var(--spring);
 }
-.qa-pill:active { transform: scale(0.965); }
-.qa-pill-todo {
-  background: linear-gradient(145deg, #fff0c2 0%, #ffe29a 100%);
-  color: #3a2604;
-}
-.qa-pill-scan {
-  background: linear-gradient(145deg, #e4e4ff 0%, #d0d3ff 100%);
-  color: #1f1e56;
-}
-:root[data-theme='dark'] .qa-pill-todo {
-  background: linear-gradient(145deg, #423210 0%, #523e14 100%);
-  color: #ffefc4;
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
-}
-:root[data-theme='dark'] .qa-pill-scan {
-  background: linear-gradient(145deg, #242352 0%, #2f2d6b 100%);
-  color: #e7e8ff;
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
-}
-.qa-ic {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  color: #fff;
-  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.25);
-}
-.qa-ic-todo { background: linear-gradient(145deg, #ffae2b, #f07b00); }
-.qa-ic-scan { background: linear-gradient(145deg, #6e6bff, #4e4ad6); }
-.qa-txt {
+.bprog-card:active { transform: scale(0.985); }
+.bprog-card.tone-warn { --tone: var(--orange); }
+.bprog-card.tone-bad { --tone: var(--red); }
+.bprog-top {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bprog-title {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+.bprog-set {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tint);
+}
+.bprog-nums {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 5px 0 8px;
+}
+.bprog-nums b {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.bprog-nums b small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.bprog-nums b.neg { color: var(--red); }
+.bprog-nums span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.bprog-empty {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+/* Calm Native iOS Grouped Utility Bar (To-do & Scan MCC) */
+.util-bar {
+  display: flex;
+  align-items: center;
+  height: 46px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 0.5px var(--sep);
+  overflow: hidden;
+}
+.util-btn {
   flex: 1;
   min-width: 0;
-  gap: 1px;
-}
-.qa-txt b {
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  color: var(--label);
   font-family: var(--display);
-  font-size: 14.5px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  transition: background 0.15s ease, transform 0.15s var(--spring);
 }
-.qa-txt small {
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.72;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.qa-txt small.due {
-  color: #b42318;
-  opacity: 1;
-  font-weight: 700;
-}
-:root[data-theme='dark'] .qa-txt small.due { color: #ff9c94; }
-.qa-chev {
-  opacity: 0.55;
+.util-btn:active { background: var(--fill); transform: scale(0.97); }
+.util-sep {
+  width: 0.5px;
+  height: 22px;
+  background: var(--sep);
   flex: none;
+}
+.util-ic.todo { color: var(--orange); }
+.util-ic.scan { color: var(--indigo); }
+.util-lbl { white-space: nowrap; }
+.util-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--fill);
+  color: var(--label);
+}
+.util-count.muted { color: var(--label-2); }
+.util-count.due {
+  background: color-mix(in srgb, var(--red) 15%, transparent);
+  color: var(--red);
 }
 
 /* One-time legacy card restore banner */
@@ -2852,7 +2940,7 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   width: min(100%, 300px);
   height: 40px;
   padding: 0 13px;
-  border-radius: 14px;
+  border-radius: 999px;
   background: color-mix(in srgb, var(--fill) 78%, transparent);
   color: var(--label-2);
   transition: box-shadow 0.2s ease, background 0.2s ease;
@@ -2885,72 +2973,63 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   background: color-mix(in srgb, var(--red) 12%, transparent);
 }
 
-/* Metadata 2-column compact tile grid */
-.sf-meta {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* Pill-shaped Metadata Controls */
+.sf-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
 }
-.sf-tile {
-  display: flex;
+.sf-pill {
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  height: 54px;
-  padding: 0 11px;
-  border-radius: 16px;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px 0 7px;
+  border-radius: 999px;
   background: var(--card);
   color: var(--label);
-  text-align: left;
-  min-width: 0;
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 650;
+  max-width: 100%;
   box-shadow: inset 0 0 0 0.5px var(--sep);
   transition: transform 0.18s var(--spring), background 0.2s ease;
 }
-.sf-tile:active { transform: scale(0.965); }
-.sf-tile.on {
-  background: color-mix(in srgb, var(--tint) 10%, var(--card));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 32%, transparent);
+.sf-pill:active { transform: scale(0.95); }
+.sf-pill.ghost {
+  background: transparent;
+  color: var(--label-2);
+  box-shadow: inset 0 0 0 1px var(--sep);
 }
-.sf-tile-ic {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+.sf-pill.on {
+  background: color-mix(in srgb, var(--tint) 12%, var(--card));
+  color: var(--tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 34%, transparent);
+}
+.sf-pill-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
   display: grid;
   place-items: center;
   flex: none;
   background: var(--fill);
   color: var(--label);
 }
-.sf-tile-ic.date { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
-.sf-tile-ic.merchant { background: color-mix(in srgb, var(--indigo) 13%, transparent); color: var(--indigo); }
-.sf-tile-ic.gift { background: color-mix(in srgb, var(--pink) 13%, transparent); color: var(--pink); }
-.sf-tile-txt {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-}
-.sf-tile-txt small {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--label-2);
-  line-height: 1.15;
-}
-.sf-tile-txt b {
-  font-family: var(--display);
-  font-size: 13.5px;
-  font-weight: 700;
-  line-height: 1.2;
-}
+.sf-pill-ic.date { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+.sf-pill-ic.merchant { background: color-mix(in srgb, var(--indigo) 13%, transparent); color: var(--indigo); }
+.sf-pill-ic.gift { background: color-mix(in srgb, var(--pink) 13%, transparent); color: var(--pink); }
 
-/* Tactile Keypad */
+/* Pill-shaped Tactile Keypad */
 .sf-pad {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 .sf-key {
-  height: 52px;
-  border-radius: 17px;
+  height: 50px;
+  border-radius: 999px;
   display: grid;
   place-items: center;
   font-family: var(--display);
@@ -2971,14 +3050,14 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   transform: scale(0.94);
 }
 @media (min-height: 820px) {
-  .sf-key { height: 56px; }
+  .sf-key { height: 54px; }
 }
 
-/* Signature Save Button */
+/* Signature Pill Save Button */
 .sf-save {
   width: 100%;
   height: 54px;
-  border-radius: 18px;
+  border-radius: 999px;
   background: linear-gradient(135deg, #12b87a 0%, #0d9460 100%);
   color: #fff;
   display: inline-flex;

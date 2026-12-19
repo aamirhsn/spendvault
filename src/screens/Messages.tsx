@@ -145,8 +145,8 @@ function RuleEditor({ rule, onClose, onSave, onDelete }: { rule: SmsRule; onClos
   return (
     <Sheet open onClose={onClose} title="Rule" actions={<SaveBtn onClick={() => r.match.trim() ? onSave({ ...r, match: r.match.trim() }) : toast('Add a keyword first', { kind: 'warn' })} />}>
       <div className="stack-lg">
-        <Group footer="Matches anywhere in the message, the merchant or the UPI ID. Not case-sensitive.">
-          <FieldRow label="If message has"><input placeholder="e.g. swiggy" value={r.match} onChange={(e) => set({ match: e.target.value })} autoFocus={!rule.match} /></FieldRow>
+        <Group footer="Matches anywhere in the message, merchant, or UPI ID. Not case-sensitive. Separate multiple keywords with commas.">
+          <FieldRow label="If message has"><input placeholder="e.g. swiggy, instamart" value={r.match} onChange={(e) => set({ match: e.target.value })} autoFocus={!rule.match} /></FieldRow>
         </Group>
         <Group>
           <div className="cell"><span className="grow">Ignore these messages</span><Toggle on={!!r.ignore} onChange={(v) => set({ ignore: v })} label="Ignore" /></div>

@@ -158,26 +158,31 @@ export function Home() {
   }, [cards, txns, hide, cur]);
 
   const todayFormatted = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const dom = now.getDate();
+  const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const pacePct = Math.min(100, Math.max(0, (dom / dim) * 100));
+  const varSpentPct = varLimit > 0 ? Math.min(100, Math.max(0, (varSpent / varLimit) * 100)) : 0;
+  const varRemaining = varLimit - varSpent;
+  const varExpected = (varLimit * dom) / dim;
+  const paceTone = !varLimit ? 'none' : varRemaining < 0 ? 'bad' : varSpent > varExpected * 1.1 ? 'warn' : 'good';
+  const paceLabel = { none: '', bad: 'Over budget', warn: 'Fast pace', good: 'On track' }[paceTone];
 
   return (
     <div className="screen sv-home">
-      {/* Fiscus Topbar */}
-      <header className="sv-topbar anim-rise">
+      {/* Topbar: Logo + Greeting side by side (no Fiscus wordmark) */}
+      <header className="sv-topbar sv-topbar-compact anim-rise">
         <div className="sv-brand">
           <FiscusLogo />
-          <span className="sv-brand-name">Fiscus</span>
+          <div className="sv-brand-greet">
+            <h2>Hi{settings.displayName ? `, ${settings.displayName}` : ' there'}</h2>
+            <p>{todayFormatted}</p>
+          </div>
         </div>
         <div className="actions">
           <CBtn variant="glass" size="lg" icon={<IMessage />} label="Paste bank SMS" onClick={nav.pasteMessages} />
           <CBtn variant="glass" size="lg" icon={<ISettings />} label="Settings" onClick={nav.openSettings} />
         </div>
       </header>
-
-      {/* Greeting (subordinate to Fiscus header) */}
-      <div className="sv-greet anim-rise">
-        <h2>Hi{settings.displayName ? `, ${settings.displayName}` : ' there'}</h2>
-        <p>{todayFormatted}</p>
-      </div>
 
       <div className="stack-lg">
         {/* MONTH CALENDAR */}
@@ -194,30 +199,54 @@ export function Home() {
           />
         </div>
 
-        {/* SYMMETRIC COLORED QUICK-ACTION ROW: TO-DO + MCC SCANNER */}
-        <div className="qa-strip anim-rise d1">
-          <button type="button" className="qa-pill qa-pill-todo" onClick={nav.openTodos} aria-label="Open to-do list">
-            <span className="qa-ic qa-ic-todo" aria-hidden="true">
-              <IChecklist width={19} height={19} />
-            </span>
-            <span className="qa-txt">
-              <b>To-do</b>
-              <small className={dueTodos > 0 ? 'due' : undefined}>
-                {dueTodos > 0 ? `${dueTodos} due today` : openTodos.length > 0 ? `${openTodos.length} open` : 'All clear'}
-              </small>
-            </span>
-            <IChevron className="qa-chev" width={14} height={14} />
-          </button>
+        {/* SEPARATE BUDGET PROGRESS BOX */}
+        <button
+          type="button"
+          className={`card bprog-card tone-${paceTone} anim-rise d1`}
+          onClick={() => setBudgets(true)}
+        >
+          <div className="bprog-top">
+            <span className="bprog-title">Budget pace</span>
+            {paceLabel ? (
+              <span className="mcal2-pill">{paceLabel}</span>
+            ) : (
+              <span className="bprog-set">Set budget ›</span>
+            )}
+          </div>
+          {varLimit > 0 ? (
+            <>
+              <div className="bprog-nums">
+                <b className={`num ${varRemaining < 0 ? 'neg' : ''}`}>
+                  {fmt(Math.abs(varRemaining))} <small>{varRemaining < 0 ? 'over' : 'left'}</small>
+                </b>
+                <span className="num">{Math.round(varSpentPct)}% used · Day {dom}/{dim}</span>
+              </div>
+              <div className="mcal2-pace-track">
+                <div className="mcal2-pace-fill" style={{ width: `${varSpentPct}%` }} />
+                <span className="mcal2-pace-mark" style={{ left: `${pacePct}%` }} />
+              </div>
+            </>
+          ) : (
+            <div className="bprog-empty">Tap to set a monthly budget and track your daily pace.</div>
+          )}
+        </button>
 
-          <button type="button" className="qa-pill qa-pill-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
-            <span className="qa-ic qa-ic-scan" aria-hidden="true">
-              <IScan width={19} height={19} />
-            </span>
-            <span className="qa-txt">
-              <b>MCC scan</b>
-              <small>{merchants.length > 0 ? `${merchants.length} saved` : 'Scan UPI QR'}</small>
-            </span>
-            <IChevron className="qa-chev" width={14} height={14} />
+        {/* CLEAN GROUPED UTILITY BAR: TO-DO + MCC SCAN */}
+        <div className="util-bar anim-rise d1">
+          <button type="button" className="util-btn" onClick={nav.openTodos} aria-label="Open to-do list">
+            <IChecklist width={18} height={18} className="util-ic todo" />
+            <span className="util-lbl">To-do</span>
+            {dueTodos > 0 ? (
+              <span className="util-count due num">{dueTodos}</span>
+            ) : openTodos.length > 0 ? (
+              <span className="util-count num">{openTodos.length}</span>
+            ) : null}
+          </button>
+          <span className="util-sep" aria-hidden="true" />
+          <button type="button" className="util-btn" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
+            <IScan width={18} height={18} className="util-ic scan" />
+            <span className="util-lbl">Scan MCC</span>
+            {merchants.length > 0 && <span className="util-count muted num">{merchants.length}</span>}
           </button>
         </div>
 

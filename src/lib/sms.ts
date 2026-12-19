@@ -53,16 +53,31 @@ export function parseSms(text: string): ParsedSms | null {
   const raw = text.trim();
   if (!raw) return null;
   if (/\b(otp|one[\s-]?time password|verification code)\b/i.test(raw)) return null;
-  const amt = raw.match(/(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/i) ?? raw.match(/([\d,]+(?:\.\d{1,2})?)\s*(?:rs\.?|inr|₹)/i);
+  const amt =
+    raw.match(/(?:rs\.?|inr|₹)[:\s]*([\d,]+(?:\.\d{1,2})?)/i) ??
+    raw.match(/([\d,]+(?:\.\d{1,2})?)\s*(?:rs\.?|inr|₹)/i) ??
+    raw.match(/(?:amt|amount)[:.\s]+([\d,]+(?:\.\d{1,2})?)/i);
   if (!amt) return null;
   const amount = round2(Number(amt[1].replace(/,/g, '')));
   if (!(amount > 0)) return null;
 
-  const debit = /\b(debited|spent|paid|purchase|purchased|withdrawn|sent|txn|transaction|charged|used|dr\.?)\b/i.test(raw);
-  const credit = /\b(credited|received|refund(ed)?|reversed|deposited|cashback|cr\.?)\b/i.test(raw);
+  const DEBIT_RE = /\b(debited|spent|paid|purchase|purchased|withdrawn|sent|txn|transaction|charged|used|dr\.?)\b/i;
+  const CREDIT_RE = /\b(credited|received|refund(ed)?|reversed|deposited|cashback|cr\.?)\b/i;
+  const debitIdx = raw.search(DEBIT_RE);
+  const creditIdx = raw.search(CREDIT_RE);
+  const debit = debitIdx >= 0;
+  const credit = creditIdx >= 0;
   if (!debit && !credit) return null;
-  if (/\b(will be|due|is due|minimum amount|statement|offer|get up to|apply now)\b/i.test(raw) && !/\b(debited|spent)\b/i.test(raw)) return null;
-  const kind: 'debit' | 'credit' = debit && (!credit || raw.search(/debited|spent|paid|sent|purchase/i) < raw.search(/credited|received|refund/i)) ? 'debit' : 'credit';
+
+  const strongDebit = /\b(debited|spent|paid|charged|purchased|withdrawn|sent|txn\s+(?:of|for|at|successful))\b/i.test(raw);
+  const futureAlert = /\b(will be debited|auto[- ]?debit reminder|is due|minimum amount due|total amount due|apply now|pre-?approved)\b/i.test(raw);
+  if ((futureAlert || /\b(due|statement|offer|get up to)\b/i.test(raw)) && !strongDebit) return null;
+
+  // Treat debits mentioning cashback promos or "credited to <merchant/VPA>" as spends, not credits.
+  const isCashbackPromo = /\b(earn|get|upto|up to|win)\s+[\d.]+%?\s*cashback\b/i.test(raw) || /\bcashback\s+on\b/i.test(raw);
+  const isCreditedToMerchant = /\bcredited\s+to\s+(?:vpa|merchant|payee|beneficiary|[a-z0-9._-]+@[a-z]+)/i.test(raw);
+  const kind: 'debit' | 'credit' =
+    debit && (!credit || isCashbackPromo || isCreditedToMerchant || debitIdx < creditIdx) ? 'debit' : 'credit';
 
   const l4 = raw.match(/(?:card|a\/c|acct|account|ac)\b[^\d]{0,25}?(?:[x*•.]+\s*)?(\d{4})\b/i) ?? raw.match(/[xX*•]{2,}\s?(\d{4})\b/);
   const vpa = raw.match(/\b([\w.\-]{2,}@[a-z]{2,})\b/i)?.[1];
@@ -129,8 +144,20 @@ export type Draft = Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'> & { _has
 
 /** Turn a parsed SMS into a spend draft using the user's rules and cards. */
 export function toDraft(p: ParsedSms, rules: SmsRule[], cards: PaymentCard[]): Draft {
-  const hay = `${p.raw} ${p.merchant ?? ''} ${p.vpa ?? ''}`.toLowerCase();
-  const rule = rules.find((r) => r.match.trim() && hay.includes(r.match.trim().toLowerCase()));
+  const hay = `${p.raw} ${p.merchant ?? ''} ${p.vpa ?? ''}`.replace(/\s+/g, ' ').toLowerCase();
+  const hayCompact = hay.replace(/[^a-z0-9]/g, '');
+  const matchesRule = (rawMatch: string) => {
+    const terms = rawMatch
+      .split(',')
+      .map((t) => t.replace(/\s+/g, ' ').trim().toLowerCase())
+      .filter(Boolean);
+    return terms.some((term) => {
+      if (hay.includes(term)) return true;
+      const compact = term.replace(/[^a-z0-9]/g, '');
+      return compact.length >= 4 && hayCompact.includes(compact);
+    });
+  };
+  const rule = rules.find((r) => r.match.trim() && matchesRule(r.match));
   const card = p.last4 ? cards.find((c) => (c.last4 || c.number.slice(-4)) === p.last4) : undefined;
   let ptype: PaymentType = card ? 'card' : p.isUpi ? 'upi' : p.isCard ? 'card' : 'netbanking';
   if (ptype === 'card' && !card) ptype = 'other';
