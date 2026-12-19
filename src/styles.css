@@ -2356,175 +2356,82 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   flex: none;
 }
 
-/* Home unique utility dock: Checklist To-do + Dark QR Viewfinder MCC Scanner */
+/* Home symmetric quick-action pills (To-do & MCC scanner) */
 .qa-strip {
   display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
-.qa-card {
-  position: relative;
+.qa-pill {
   display: flex;
-  border-radius: 20px;
-  text-align: left;
-  overflow: hidden;
-  min-height: 92px;
-  transition: transform 0.22s var(--spring), box-shadow 0.2s ease;
-}
-.qa-card:active { transform: scale(0.965); }
-
-/* Tactile White Checklist Card (To-do) */
-.qa-todo {
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 12px 13px 12px 16px;
-  background: var(--card);
-  color: var(--label);
-  box-shadow: inset 0 0 0 0.5px var(--sep), 0 6px 18px -12px rgba(0, 0, 0, 0.22);
-}
-.qa-todo::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 4px;
-  border-radius: 0 4px 4px 0;
-  background: linear-gradient(180deg, #ffba3c, #ff8800);
-}
-.qa-todo-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-.qa-kicker {
-  font-family: var(--display);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-.qa-badge {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 99px;
-  background: color-mix(in srgb, var(--orange) 15%, transparent);
-  color: #b85d00;
-}
-.qa-badge.due {
-  background: color-mix(in srgb, var(--red) 15%, transparent);
-  color: var(--red);
-}
-:root[data-theme='dark'] .qa-badge { color: #ffc35c; }
-.qa-todo-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.qa-todo-item, .qa-todo-empty {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 550;
-  color: var(--label);
-  min-width: 0;
-}
-.qa-todo-empty { color: var(--label-2); }
-.qa-check {
-  width: 12px;
-  height: 12px;
-  border-radius: 99px;
-  flex: none;
-  border: 1.6px solid var(--label-3);
-}
-.qa-check.due { border-color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
-.qa-check.done {
-  border-color: var(--green);
-  background: var(--green);
-  box-shadow: inset 0 0 0 2.5px var(--card);
-}
-
-/* Dark Obsidian Viewfinder Module (MCC Scanner) */
-.qa-scan {
   align-items: center;
   gap: 11px;
-  padding: 12px;
-  background: linear-gradient(145deg, #10161d 0%, #1b2733 100%);
-  color: #f4f8fb;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 20px -12px rgba(0, 0, 0, 0.45);
+  height: 68px;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--label);
+  text-align: left;
+  box-shadow: inset 0 0 0 0.5px var(--sep), 0 4px 14px -10px rgba(0, 0, 0, 0.16);
+  transition: transform 0.2s var(--spring), background 0.2s ease;
 }
-:root[data-theme='dark'] .qa-scan {
-  background: linear-gradient(145deg, #13202b 0%, #1a303f 100%);
-  box-shadow: inset 0 0 0 1px rgba(72, 232, 170, 0.2);
-}
-.qa-scan-frame {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
+.qa-pill:active { transform: scale(0.965); }
+.qa-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
   display: grid;
   place-items: center;
-  color: #5cf2b4;
   flex: none;
-  overflow: hidden;
 }
-.qa-scan-frame .c {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border: 2px solid #5cf2b4;
+.qa-ic-todo {
+  background: color-mix(in srgb, var(--orange) 15%, transparent);
+  color: #d97706;
 }
-.qa-scan-frame .tl { top: 4px; left: 4px; border-right: 0; border-bottom: 0; border-top-left-radius: 4px; }
-.qa-scan-frame .tr { top: 4px; right: 4px; border-left: 0; border-bottom: 0; border-top-right-radius: 4px; }
-.qa-scan-frame .bl { bottom: 4px; left: 4px; border-right: 0; border-top: 0; border-bottom-left-radius: 4px; }
-.qa-scan-frame .br { bottom: 4px; right: 4px; border-left: 0; border-top: 0; border-bottom-right-radius: 4px; }
-.qa-scan-laser {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #5cf2b4, transparent);
-  box-shadow: 0 0 8px rgba(92, 242, 180, 0.75);
-  animation: qaLaser 2.4s ease-in-out infinite;
+.qa-ic-scan {
+  background: color-mix(in srgb, var(--indigo) 14%, transparent);
+  color: var(--indigo);
 }
-@keyframes qaLaser {
-  0%, 100% { top: 10px; opacity: 0.35; }
-  50% { top: 36px; opacity: 0.95; }
+:root[data-theme='dark'] .qa-ic-todo {
+  background: color-mix(in srgb, var(--orange) 22%, transparent);
+  color: #ffb84d;
 }
-@media (prefers-reduced-motion: reduce) {
-  .qa-scan-laser { animation: none; top: 23px; opacity: 0.7; }
+:root[data-theme='dark'] .qa-ic-scan {
+  background: color-mix(in srgb, var(--indigo) 26%, transparent);
+  color: #9da0ff;
 }
-.qa-scan-meta {
+.qa-txt {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
   gap: 1px;
 }
-.qa-scan-kicker {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: #5cf2b4;
-}
-.qa-scan-meta b {
+.qa-txt b {
   font-family: var(--display);
   font-size: 14.5px;
-  font-weight: 800;
+  font-weight: 750;
   letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-.qa-scan-meta small {
-  font-size: 11px;
-  color: rgba(244, 248, 251, 0.65);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.qa-txt small {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--label-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qa-txt small.due {
+  color: var(--red);
+  font-weight: 650;
+}
+.qa-chev {
+  color: var(--label-3);
+  flex: none;
 }
 
 /* Modern Revamped Month Calendar (mcal2) */

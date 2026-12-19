@@ -8,8 +8,8 @@ import { CategoryBudgetsCard } from '../components/CategoryBudgetsCard';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
 import { MonthCal } from '../components/MonthCal';
 import { sortTodos } from '../components/Todos';
-import { IChevron, IFace, IMessage, IScan, ISettings } from '../components/Icons';
-import { CBtn, NavRow, bioName } from '../components/ui';
+import { IChecklist, IChevron, IMessage, IScan, ISettings } from '../components/Icons';
+import { CBtn } from '../components/ui';
 
 function cycleSpend(
   c: { id: string; statementDay?: number },
@@ -70,7 +70,7 @@ function FiscusLogo() {
 }
 
 export function Home() {
-  const { data, biometricEnabled, vault, requestUnlock } = useStore();
+  const { data } = useStore();
   const nav = useNav();
   const { transactions: txns, cards, settings, merchants } = data;
   const cur = settings.currency;
@@ -194,43 +194,30 @@ export function Home() {
           />
         </div>
 
-        {/* UNIQUE UTILITY LAUNCHER: CHECKLIST TO-DO + DARK QR VIEWFINDER */}
+        {/* SYMMETRIC QUICK-ACTION ROW: TO-DO + MCC SCANNER */}
         <div className="qa-strip anim-rise d1">
-          <button type="button" className="qa-card qa-todo" onClick={nav.openTodos} aria-label="Open to-do list">
-            <div className="qa-todo-head">
-              <span className="qa-kicker">To-do</span>
-              <span className={`qa-badge num ${dueTodos > 0 ? 'due' : ''}`}>
-                {dueTodos > 0 ? `${dueTodos} due` : openTodos.length > 0 ? `${openTodos.length} open` : 'Clear'}
-              </span>
-            </div>
-            <div className="qa-todo-list" aria-hidden="true">
-              {openTodos.length > 0 ? (
-                openTodos.slice(0, 2).map((t) => (
-                  <div key={t.id} className="qa-todo-item">
-                    <span className={`qa-check ${t.due && t.due <= today ? 'due' : ''}`} />
-                    <span className="ellipsis">{t.title}</span>
-                  </div>
-                ))
-              ) : (
-                <div className="qa-todo-empty">
-                  <span className="qa-check done" />
-                  <span>All caught up</span>
-                </div>
-              )}
-            </div>
+          <button type="button" className="qa-pill" onClick={nav.openTodos} aria-label="Open to-do list">
+            <span className="qa-ic qa-ic-todo" aria-hidden="true">
+              <IChecklist width={19} height={19} />
+            </span>
+            <span className="qa-txt">
+              <b>To-do</b>
+              <small className={dueTodos > 0 ? 'due' : undefined}>
+                {dueTodos > 0 ? `${dueTodos} due today` : openTodos.length > 0 ? `${openTodos.length} open` : 'All clear'}
+              </small>
+            </span>
+            <IChevron className="qa-chev" width={14} height={14} />
           </button>
 
-          <button type="button" className="qa-card qa-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
-            <div className="qa-scan-frame" aria-hidden="true">
-              <i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" />
-              <span className="qa-scan-laser" />
-              <IScan width={20} height={20} />
-            </div>
-            <div className="qa-scan-meta">
-              <span className="qa-scan-kicker">MCC</span>
-              <b>Scan QR</b>
-              <small>{merchants.length > 0 ? `${merchants.length} saved` : 'Check code'}</small>
-            </div>
+          <button type="button" className="qa-pill" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
+            <span className="qa-ic qa-ic-scan" aria-hidden="true">
+              <IScan width={19} height={19} />
+            </span>
+            <span className="qa-txt">
+              <b>MCC scan</b>
+              <small>{merchants.length > 0 ? `${merchants.length} saved` : 'Scan UPI QR'}</small>
+            </span>
+            <IChevron className="qa-chev" width={14} height={14} />
           </button>
         </div>
 
@@ -276,30 +263,6 @@ export function Home() {
 
         {/* CATEGORY BUDGETS (Monthly Split design — tap to open slider editor) */}
         <CategoryBudgetsCard selectedMonth={selectedMonth} />
-
-        {/* Vault Security Nudge (gift cards only) */}
-        {vault === 'none' && data.giftCards.length > 0 && (
-          <div className="group anim-rise d3">
-            <NavRow
-              icon={<IFace />}
-              iconBg="var(--tint)"
-              title="Protect your gift cards with a PIN"
-              subtitle="Keeps gift card codes and PINs private"
-              onClick={() => requestUnlock('Create a PIN for your gift cards')}
-            />
-          </div>
-        )}
-        {vault !== 'none' && !biometricEnabled && data.giftCards.length > 0 && (
-          <div className="group anim-rise d3">
-            <NavRow
-              icon={<IFace />}
-              iconBg="var(--tint)"
-              title={`Use ${bioName()} for gift cards`}
-              subtitle="Faster than typing your PIN"
-              onClick={nav.openSettings}
-            />
-          </div>
-        )}
 
         {/* 6-MONTH SPENDING GRAPH */}
         <section className="anim-rise d3">
