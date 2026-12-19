@@ -4,10 +4,11 @@ import { useNav } from '../lib/nav';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, todayISO } from '../lib/format';
 import { Bars, type Point } from '../components/Charts';
 import { BudgetsSheet, fixedCats } from '../components/Budgets';
+import { CategoryBudgetsCard } from '../components/CategoryBudgetsCard';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
 import { MonthCal } from '../components/MonthCal';
 import { sortTodos } from '../components/Todos';
-import { IChecklist, IChevron, IFace, IMessage, IScan, ISettings } from '../components/Icons';
+import { IChevron, IFace, IMessage, IScan, ISettings } from '../components/Icons';
 import { CBtn, NavRow, bioName } from '../components/ui';
 
 function cycleSpend(
@@ -193,41 +194,42 @@ export function Home() {
           />
         </div>
 
-        {/* 2-COLUMN BENTO GRID: TO-DO + MCC SCANNER */}
-        <div className="bento-grid anim-rise d1">
-          <button type="button" className="bento-tile bento-todo" onClick={nav.openTodos}>
-            <div className="bento-tile-top">
-              <span>To-do</span>
-              <span className="bento-arrow"><ArrowUpRight /></span>
-            </div>
-            <div className="bento-tile-amt num">{openTodos.length > 0 ? `${openTodos.length} open` : 'All clear'}</div>
-            <div className="bento-tile-sub ellipsis">
-              {dueTodos > 0 ? `${dueTodos} due today` : openTodos.length > 0 ? 'Tap to view tasks' : 'Reminders & bills'}
-            </div>
-            <div className="bento-quick-foot">
-              <span className={`bento-quick-pill ${dueTodos > 0 ? 'due' : ''}`}>
-                {dueTodos > 0 ? `${dueTodos} due` : 'Checklists'}
+        {/* UNIQUE UTILITY LAUNCHER: CHECKLIST TO-DO + DARK QR VIEWFINDER */}
+        <div className="qa-strip anim-rise d1">
+          <button type="button" className="qa-card qa-todo" onClick={nav.openTodos} aria-label="Open to-do list">
+            <div className="qa-todo-head">
+              <span className="qa-kicker">To-do</span>
+              <span className={`qa-badge num ${dueTodos > 0 ? 'due' : ''}`}>
+                {dueTodos > 0 ? `${dueTodos} due` : openTodos.length > 0 ? `${openTodos.length} open` : 'Clear'}
               </span>
-              <span className="bento-quick-ic" aria-hidden="true">
-                <IChecklist width={19} height={19} />
-              </span>
+            </div>
+            <div className="qa-todo-list" aria-hidden="true">
+              {openTodos.length > 0 ? (
+                openTodos.slice(0, 2).map((t) => (
+                  <div key={t.id} className="qa-todo-item">
+                    <span className={`qa-check ${t.due && t.due <= today ? 'due' : ''}`} />
+                    <span className="ellipsis">{t.title}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="qa-todo-empty">
+                  <span className="qa-check done" />
+                  <span>All caught up</span>
+                </div>
+              )}
             </div>
           </button>
 
-          <button type="button" className="bento-tile bento-scan" onClick={() => nav.go('scan')}>
-            <div className="bento-tile-top">
-              <span>MCC scanner</span>
-              <span className="bento-arrow"><ArrowUpRight /></span>
+          <button type="button" className="qa-card qa-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
+            <div className="qa-scan-frame" aria-hidden="true">
+              <i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" />
+              <span className="qa-scan-laser" />
+              <IScan width={20} height={20} />
             </div>
-            <div className="bento-tile-amt">Scan QR</div>
-            <div className="bento-tile-sub ellipsis">
-              {merchants.length > 0 ? `${merchants.length} merchant${merchants.length === 1 ? '' : 's'} saved` : 'UPI merchant codes'}
-            </div>
-            <div className="bento-quick-foot">
-              <span className="bento-quick-pill">Lookup</span>
-              <span className="bento-quick-ic" aria-hidden="true">
-                <IScan width={19} height={19} />
-              </span>
+            <div className="qa-scan-meta">
+              <span className="qa-scan-kicker">MCC</span>
+              <b>Scan QR</b>
+              <small>{merchants.length > 0 ? `${merchants.length} saved` : 'Check code'}</small>
             </div>
           </button>
         </div>
@@ -272,24 +274,27 @@ export function Home() {
           </button>
         </div>
 
-        {/* Vault Security Nudge */}
-        {vault === 'none' && (data.cards.length > 0 || data.giftCards.length > 0) && (
+        {/* CATEGORY BUDGETS (Monthly Split design — tap to open slider editor) */}
+        <CategoryBudgetsCard selectedMonth={selectedMonth} />
+
+        {/* Vault Security Nudge (gift cards only) */}
+        {vault === 'none' && data.giftCards.length > 0 && (
           <div className="group anim-rise d3">
             <NavRow
               icon={<IFace />}
               iconBg="var(--tint)"
-              title="Protect your cards with a PIN"
-              subtitle="Keeps card numbers and gift codes private"
-              onClick={() => requestUnlock('Create a PIN for your cards')}
+              title="Protect your gift cards with a PIN"
+              subtitle="Keeps gift card codes and PINs private"
+              onClick={() => requestUnlock('Create a PIN for your gift cards')}
             />
           </div>
         )}
-        {vault !== 'none' && !biometricEnabled && (
+        {vault !== 'none' && !biometricEnabled && data.giftCards.length > 0 && (
           <div className="group anim-rise d3">
             <NavRow
               icon={<IFace />}
               iconBg="var(--tint)"
-              title={`Use ${bioName()} for your cards`}
+              title={`Use ${bioName()} for gift cards`}
               subtitle="Faster than typing your PIN"
               onClick={nav.openSettings}
             />
@@ -301,7 +306,7 @@ export function Home() {
           <div className="section-label">
             <span>Last 6 months</span>
             <button type="button" className="link" onClick={() => setSpendingOpen(true)}>
-              Daily rhythm &amp; budgets <IChevron width={13} />
+              Daily rhythm <IChevron width={13} />
             </button>
           </div>
           <div className="card pad" style={{ paddingTop: 26 }}>

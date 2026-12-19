@@ -4,19 +4,18 @@ import { parseISO, todayISO } from '../lib/format';
 
 type Fmt = (n: number) => string;
 
-/* Mini month calendar for the top of Home.
-   Each day is coloured green → red by everyday spending against a daily budget (everyday budget ÷ days in
-   the month). Fixed lump sums (rent, EMIs…) never colour a day; they show as a small dot instead. */
+/* Modern month calendar heatmap for the top of Home.
+   Each day is tinted emerald -> amber -> coral by everyday spending against the daily budget
+   (everyday budget / days in month). Fixed lump sums (rent, EMIs...) show as an indigo dot. */
 
 const LEVELS = 5;
-/** 0 = no spend, 1…5 = light green → red. `r` is the day's spend as a multiple of the daily budget. */
 const levelOf = (r: number) => (r <= 0 ? 0 : r <= 0.5 ? 1 : r <= 1 ? 2 : r <= 1.5 ? 3 : r <= 2.5 ? 4 : 5);
 
 export function MonthCal(p: {
   txns: Transaction[];
   isFixed: (category: string) => boolean;
-  limit: number; // everyday budget for the month (0 = none)
-  spent: number; // everyday spent this month
+  limit: number;
+  spent: number;
   hasBudget: boolean;
   fixed?: { reserved: number; paid: number };
   fmt: Fmt;
@@ -25,7 +24,8 @@ export function MonthCal(p: {
   const today = todayISO();
   const [sel, setSel] = useState(today);
   const now = parseISO(today);
-  const y = now.getFullYear(), m = now.getMonth();
+  const y = now.getFullYear();
+  const m = now.getMonth();
   const dim = new Date(y, m + 1, 0).getDate();
   const dom = now.getDate();
   const daysLeft = dim - dom + 1;
@@ -51,7 +51,6 @@ export function MonthCal(p: {
     }
     for (const v of recentDaily.values()) if (v > 0) recent.push(v);
     recent.sort((a, b) => a - b);
-    // Daily yardstick: the everyday budget spread over the month, or (no budget) your typical spending day.
     const scale = p.limit > 0 ? p.limit / dim : recent[Math.floor(recent.length / 2)] ?? 0;
     return { daily, fixedDays, counts, scale };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -62,8 +61,11 @@ export function MonthCal(p: {
   const iso = (d: number) => `${monthKey}-${String(d).padStart(2, '0')}`;
   const remaining = p.limit - p.spent;
   const expected = (p.limit * dom) / dim;
+  const pacePct = Math.min(100, Math.max(0, (dom / dim) * 100));
+  const spentPct = p.limit > 0 ? Math.min(100, Math.max(0, (p.spent / p.limit) * 100)) : 0;
+  const dailyLeft = remaining > 0 ? remaining / Math.max(1, daysLeft) : 0;
   const tone = !p.limit ? 'none' : remaining < 0 ? 'bad' : p.spent > expected * 1.1 ? 'warn' : 'good';
-  const label = { none: '', bad: 'Over budget', warn: 'Spending fast', good: 'On track' }[tone];
+  const label = { none: '', bad: 'Over budget', warn: 'Fast pace', good: 'On track' }[tone];
 
   const selDate = parseISO(sel);
   const selSpend = daily.get(sel) ?? 0;
@@ -72,68 +74,112 @@ export function MonthCal(p: {
   const monthName = now.toLocaleDateString(undefined, { month: 'long' });
 
   return (
-    <div className={`card mcal tone-${tone}`}>
-      <div className="mcal-head">
-        <div>
-          <span className="label-xs">{monthName} · everyday spending</span>
-          <div className="mcal-total">
+    <div className={`card mcal mcal2 tone-${tone}`}>
+      <div className="mcal2-head">
+        <div className="mcal2-title-col">
+          <div className="mcal2-eyebrow">
+            <span className="mcal2-month">{monthName} {y}</span>
+            <span className="mcal2-dot" aria-hidden="true">·</span>
+            <span>Everyday</span>
+          </div>
+          <div className="mcal2-total num">
             {p.fmt(p.spent)}
-            {p.limit > 0 && <small> of {p.fmt(p.limit)}</small>}
+            {p.limit > 0 && <small> / {p.fmt(p.limit)}</small>}
           </div>
         </div>
-        {label ? <span className="safe-pill">{label}</span> : <button className="safe-link" onClick={p.onBudget}>Set budget ›</button>}
+        {label ? (
+          <span className="mcal2-pill">{label}</span>
+        ) : (
+          <button type="button" className="mcal2-cta" onClick={p.onBudget}>
+            Set budget ›
+          </button>
+        )}
       </div>
 
-      <div className="mcal-grid" role="grid" aria-label={`${monthName} daily spending`}>
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="mcal-wd">{d}</span>)}
+      {p.limit > 0 && (
+        <div className="mcal2-pace" aria-label={`Spent ${Math.round(spentPct)}% of budget`}>
+          <div className="mcal2-pace-track">
+            <div className="mcal2-pace-fill" style={{ width: `${spentPct}%` }} />
+            <span className="mcal2-pace-mark" style={{ left: `${pacePct}%` }} title={`Expected pace on day ${dom}`} />
+          </div>
+          <div className="mcal2-pace-meta">
+            <span>{Math.round(spentPct)}% used</span>
+            <span>Day {dom} of {dim}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="mcal2-grid" role="grid" aria-label={`${monthName} daily spending`}>
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+          <span key={i} className="mcal2-wd">{d}</span>
+        ))}
         {cells.map((d, i) => {
-          if (d == null) return <span key={`e${i}`} />;
+          if (d == null) return <span key={`e${i}`} className="mcal2-empty" />;
           const key = iso(d);
           const future = d > dom;
           const v = daily.get(key) ?? 0;
           const lvl = future ? -1 : scale > 0 ? levelOf(v / scale) : v > 0 ? 2 : 0;
+          const isToday = key === today;
+          const isSel = key === sel;
           return (
             <button
               key={key}
-              className={`mcal-d${key === today ? ' today' : ''}${key === sel ? ' sel' : ''}${future ? ' fut' : ''}`}
+              type="button"
+              className={`mcal2-d${isToday ? ' today' : ''}${isSel ? ' sel' : ''}${future ? ' fut' : ''}`}
               data-l={lvl}
               disabled={future}
               onClick={() => setSel(key)}
               aria-label={`${d} ${monthName}: ${p.fmt(v)}${fixedDays.has(key) ? ' plus fixed costs' : ''}`}
             >
               <span>{d}</span>
-              {fixedDays.has(key) && <i className="mcal-fx" />}
+              {fixedDays.has(key) && <i className="mcal2-fx" aria-hidden="true" />}
+              {isToday && <i className="mcal2-today-dot" aria-hidden="true" />}
             </button>
           );
         })}
       </div>
 
-      <div className="mcal-legend">
-        <span>Less</span>
-        {Array.from({ length: LEVELS }, (_, i) => <i key={i} data-l={i + 1} />)}
-        <span>More</span>
-        {scale > 0 && <span className="mcal-scale">{p.limit > 0 ? 'Daily budget' : 'Typical day'} {p.fmt(scale)}</span>}
+      <div className="mcal2-legend">
+        <span className="mcal2-lg-lbl">Less</span>
+        <div className="mcal2-lg-swatches" aria-hidden="true">
+          {Array.from({ length: LEVELS }, (_, i) => (
+            <i key={i} data-l={i + 1} />
+          ))}
+        </div>
+        <span className="mcal2-lg-lbl">More</span>
+        {scale > 0 && (
+          <span className="mcal2-scale num">
+            {p.limit > 0 ? 'Target' : 'Typical'} {p.fmt(scale)}/d
+          </span>
+        )}
       </div>
 
-      <div className="mcal-foot">
-        <div className="mcal-sel">
+      <div className="mcal2-foot">
+        <div className="mcal2-sel">
           <b>{sel === today ? 'Today' : selDate.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</b>
-          <span>
+          <span className="num">
             {selSpend > 0 ? `${p.fmt(selSpend)} · ${selCount} spend${selCount === 1 ? '' : 's'}` : 'No everyday spends'}
-            {selFixed > 0 && ` · ${p.fmt(selFixed)} fixed`}
+            {selFixed > 0 ? ` · ${p.fmt(selFixed)} fixed` : ''}
           </span>
         </div>
         {p.limit > 0 && (
-          <div className="mcal-left">
-            <b className={remaining < 0 ? 'neg' : ''}>{p.fmt(Math.abs(remaining))}</b>
-            <span>{remaining < 0 ? 'over' : 'left'} · {daysLeft === 1 ? 'last day' : `${daysLeft} days`}</span>
+          <div className="mcal2-left">
+            <b className={`num ${remaining < 0 ? 'neg' : ''}`}>
+              {p.fmt(Math.abs(remaining))} {remaining < 0 ? 'over' : 'left'}
+            </b>
+            <span className="num">
+              {remaining > 0 ? `${p.fmt(dailyLeft)}/day · ${daysLeft === 1 ? 'last day' : `${daysLeft}d`}` : `${daysLeft === 1 ? 'last day' : `${daysLeft} days left`}`}
+            </span>
           </div>
         )}
       </div>
 
       {p.fixed && (
-        <button className="safe-fixed" onClick={p.onBudget}>
-          <i className="mcal-fx inline" /> {p.fmt(p.fixed.reserved)} set aside for fixed costs · {p.fixed.paid >= p.fixed.reserved ? 'all paid' : `${p.fmt(p.fixed.paid)} paid`}
+        <button type="button" className="mcal2-fixed" onClick={p.onBudget}>
+          <i className="mcal2-fx inline" aria-hidden="true" />
+          <span>
+            {p.fmt(p.fixed.reserved)} fixed set aside · {p.fixed.paid >= p.fixed.reserved ? 'all paid' : `${p.fmt(p.fixed.paid)} paid`}
+          </span>
         </button>
       )}
     </div>

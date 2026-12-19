@@ -62,7 +62,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
           <div className="cell"><span className="grow">Hide amounts</span><Toggle label="Hide amounts" on={s.hideAmounts} onChange={(v) => set({ hideAmounts: v })} /></div>
         </Group>
 
-        <Group header="Card vault" footer={vault === 'none' ? 'Your card numbers, CVVs and gift card codes are protected by a 6-digit PIN. Everything else opens without one.' : bioAvail === false && !biometricEnabled ? `${bioName()} isn’t available in this browser.` : `Opening a card or a gift card code asks for your PIN or ${bioName()}. Lists open without one.`}>
+        <Group header="Gift card vault" footer={vault === 'none' ? 'Your gift card codes and PINs can be protected by a 6-digit PIN. Cards and everyday data are encrypted on this device without a lock prompt.' : bioAvail === false && !biometricEnabled ? `${bioName()} isn’t available in this browser.` : `Gift card codes and PINs ask for your PIN or ${bioName()}. Cards stay encrypted on this device and open without a lock.`}>
           {vault === 'none' ? (
             <NavRow icon={<IKey />} iconBg="var(--orange)" title="Set Up PIN" onClick={() => requestUnlock('Create a PIN for your cards')} />
           ) : (

@@ -163,31 +163,16 @@ function cycleSpend(c: PaymentCard, txns: Transaction[]) {
 }
 
 export function Cards() {
-  const { data, vault, requestUnlock } = useStore();
+  const { data } = useStore();
   const nav = useNav();
   const { cards, settings, transactions } = data;
   const [kind, setKind] = useState<'all' | CardKind>('all');
   const [form, setForm] = useState<{ open: boolean; edit?: PaymentCard }>({ open: false });
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const [pendingAction, setPendingAction] = useState<{ id: string; type: 'copy' | 'show' } | null>(null);
-  const openForm = async (edit?: PaymentCard) => {
-    if (vault !== 'unlocked' && !(await requestUnlock(edit ? 'Unlock to edit this card' : 'Unlock to add a card securely'))) return;
-    setForm({ open: true, edit });
-  };
+  const openForm = (edit?: PaymentCard) => setForm({ open: true, edit });
   useEffect(() => {
     if (nav.intent === 'card') { nav.clearIntent(); openForm(); }
   }, [nav]);
-  useEffect(() => {
-    if (!pendingAction || vault !== 'unlocked') return;
-    const target = cards.find((x) => x.id === pendingAction.id);
-    if (!target) { setPendingAction(null); return; }
-    if (pendingAction.type === 'copy') {
-      if (target.number) copyText(digits(target.number), 'Card number copied');
-    } else {
-      setRevealed((r) => ({ ...r, [target.id]: true }));
-    }
-    setPendingAction(null);
-  }, [pendingAction, vault, cards]);
 
   const [detail, setDetail] = useState<string | null>(null);
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts, decimals: false });
@@ -201,29 +186,21 @@ export function Cards() {
   const util = limit > 0 ? ((outstanding + cycle) / limit) * 100 : 0;
   const current = detail ? cards.find((c) => c.id === detail) : undefined;
 
-  const copyNumber = async (c: PaymentCard) => {
+  const copyNumber = (c: PaymentCard) => {
     if (c.number) {
       copyText(digits(c.number), 'Card number copied');
       return;
     }
-    if (vault === 'locked') {
-      setPendingAction({ id: c.id, type: 'copy' });
-      const ok = await requestUnlock('Unlock to copy encrypted card number');
-      if (!ok) setPendingAction(null);
-      return;
-    }
-    toast('No full card number stored', { kind: 'info' });
+    toast('No full card number stored', { kind: 'info', detail: 'Edit the card to save it, or unlock once in Settings if saved under an old PIN.' });
   };
 
-  const toggleMeta = async (c: PaymentCard) => {
+  const toggleMeta = (c: PaymentCard) => {
     if (revealed[c.id]) {
       setRevealed((r) => ({ ...r, [c.id]: false }));
       return;
     }
-    if (vault === 'locked' && !c.expiry && !c.cvv) {
-      setPendingAction({ id: c.id, type: 'show' });
-      const ok = await requestUnlock('Unlock to view expiry and CVV');
-      if (!ok) setPendingAction(null);
+    if (!c.expiry && !c.cvv) {
+      toast('No expiry or CVV saved', { kind: 'info', detail: 'Edit the card to add them, or unlock once in Settings if saved under an old PIN.' });
       return;
     }
     setRevealed((r) => ({ ...r, [c.id]: true }));
@@ -342,7 +319,7 @@ export function Cards() {
 }
 
 function CardDetail({ c, cycle, onClose, onEdit }: { c: PaymentCard; cycle: number; onClose: () => void; onEdit: () => void }) {
-  const { data, vault, requestUnlock, saveCard, deleteCard } = useStore();
+  const { data, saveCard, deleteCard } = useStore();
   const [showMeta, setShowMeta] = useState(false);
   const [dues, setDues] = useState(false);
   const cur = data.settings.currency;
@@ -351,25 +328,17 @@ function CardDetail({ c, cycle, onClose, onEdit }: { c: PaymentCard; cycle: numb
   const avail = c.creditLimit ? c.creditLimit - (c.totalDue ?? 0) - (c.overdue ?? 0) - cycle : undefined;
   const txCount = data.transactions.filter((t) => t.payment.cardId === c.id).length;
 
-  const ensureDecrypted = async () => {
-    if (c.number || vault !== 'locked') return true;
-    return requestUnlock('Unlock encrypted card details');
-  };
-
-  const copyNum = async () => {
-    if (!(await ensureDecrypted())) return;
+  const copyNum = () => {
     if (c.number) copyText(digits(c.number), 'Card number copied');
-    else toast('No full card number stored', { kind: 'info' });
+    else toast('No full card number stored', { kind: 'info', detail: 'Edit the card to save it, or unlock once in Settings if saved under an old PIN.' });
   };
 
-  const copyCvv = async () => {
-    if (!(await ensureDecrypted())) return;
+  const copyCvv = () => {
     if (c.cvv) copyText(c.cvv, 'CVV copied');
   };
 
-  const toggleShowMeta = async () => {
-    if (showMeta) return setShowMeta(false);
-    if (await ensureDecrypted()) setShowMeta(true);
+  const toggleShowMeta = () => {
+    setShowMeta((s) => !s);
   };
 
   return (
@@ -535,7 +504,7 @@ function CardForm({ edit, onClose }: { edit?: PaymentCard; onClose: () => void }
       lastPaid: edit?.lastPaid,
       notes: notes.trim(),
     });
-    toast(edit ? 'Card updated' : 'Card added', edit ? undefined : { detail: 'Stored encrypted behind your PIN.' });
+    toast(edit ? 'Card updated' : 'Card added', edit ? undefined : { detail: 'Stored encrypted on this device.' });
     onClose();
   };
 
@@ -554,7 +523,7 @@ function CardForm({ edit, onClose }: { edit?: PaymentCard; onClose: () => void }
           </FieldRow>
         </Group>
 
-        <Group footer={luhnWarn ? <span className="bad">This number fails the checksum — please double-check it.</span> : 'Stored encrypted on this device. Only the last 4 digits show until you verify.'}>
+        <Group footer={luhnWarn ? <span className="bad">This number fails the checksum — please double-check it.</span> : 'Stored encrypted on this device.'}>
           <FieldRow icon={<IHash />} tile="#af52de" label="Card number"><input className="mono" inputMode="numeric" placeholder="Required" value={number} onChange={(e) => onNumber(e.target.value)} /></FieldRow>
           <FieldRow icon={<ICalendar />} tile="#ff3b30" label="Expiry"><input className="mono" inputMode="numeric" placeholder="MM/YY" value={expiry} onChange={(e) => onExpiry(e.target.value)} /></FieldRow>
           <FieldRow icon={<ILock />} tile="#8e8e93" label="CVV"><input className="mono" type="password" inputMode="numeric" placeholder="Optional" maxLength={4} value={cvv} onChange={(e) => setCvv(digits(e.target.value).slice(0, 4))} /></FieldRow>

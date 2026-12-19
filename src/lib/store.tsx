@@ -60,12 +60,11 @@ export const useStore = () => {
 };
 
 // ---- split / merge between the two tiers ----
+// Card fields stay in the device-key encrypted `open` tier so Cards opens without PIN/biometric locks
+// while remaining AES-256-GCM encrypted at rest. Gift card codes & PINs stay behind the PIN/biometric vault.
 function split(d: VaultData): { pub: VaultData; sec: V.Secrets } {
   const sec = V.emptySecrets();
-  const cards = d.cards.map((c) => {
-    sec.cards[c.id] = { number: c.number, cvv: c.cvv, expiry: c.expiry, holder: c.holder, art: c.art };
-    return { ...c, last4: c.last4 || last4(c.number), number: '', cvv: '', expiry: '', holder: '', art: undefined };
-  });
+  const cards = d.cards.map((c) => ({ ...c, last4: c.last4 || last4(c.number) }));
   const giftCards = d.giftCards.map((g) => {
     sec.gifts[g.id] = { code: g.code, pin: g.pin };
     return { ...g, codeTail: g.code ? tail(g.code) : g.codeTail, code: '', pin: '' };
@@ -75,7 +74,18 @@ function split(d: VaultData): { pub: VaultData; sec: V.Secrets } {
 function merge(d: VaultData, sec: V.Secrets): VaultData {
   return {
     ...d,
-    cards: d.cards.map((c) => (sec.cards[c.id] ? { ...c, ...sec.cards[c.id] } : c)),
+    cards: d.cards.map((c) => {
+      const s = sec.cards[c.id];
+      if (!s) return c;
+      return {
+        ...c,
+        number: c.number || s.number,
+        cvv: c.cvv || s.cvv,
+        expiry: c.expiry || s.expiry,
+        holder: c.holder || s.holder,
+        art: c.art || s.art,
+      };
+    }),
     giftCards: d.giftCards.map((g) => (sec.gifts[g.id] ? { ...g, ...sec.gifts[g.id] } : g)),
   };
 }
@@ -173,10 +183,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const opened = useCallback(async (r: { dek: CryptoKey; meta: V.VaultMeta }) => {
     dek.current = r.dek;
     setMeta(r.meta);
-    setAll(merge(dataRef.current, await V.loadSecure(r.dek)));
+    const sec = await V.loadSecure(r.dek);
+    const hadLegacyCards = Object.keys(sec.cards).length > 0;
+    setAll(merge(dataRef.current, sec));
     setVault('unlocked');
-    // Backfill public code tails for gift cards saved before they existed.
-    if (dataRef.current.giftCards.some((g) => g.code && !g.codeTail)) flush();
+    // Migrate legacy PIN-locked card fields into device-key encrypted open storage,
+    // and backfill public code tails for gift cards saved before they existed.
+    if (hadLegacyCards || dataRef.current.giftCards.some((g) => g.code && !g.codeTail)) flush();
   }, [flush]);
 
   const lock = useCallback(() => {
