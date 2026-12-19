@@ -3156,3 +3156,103 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.22);
 }
+
+/* Pure Dot-Matrix Calendar (Option D) */
+.mdot-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 0.75px var(--sep), 0 8px 24px -18px rgba(15, 23, 42, 0.2);
+  --g0: rgba(120, 120, 128, 0.12);
+  --g1: #ddf5e8;
+  --g2: #9de4c0;
+  --g3: #46c284;
+  --g4: #0f824f;
+  --g5: #084a2d;
+}
+:root[data-theme='dark'] .mdot-card {
+  --g0: rgba(255, 255, 255, 0.08);
+  --g1: #133425;
+  --g2: #185139;
+  --g3: #1c7a53;
+  --g4: #22a56e;
+  --g5: #32d692;
+  box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.08), 0 8px 24px -16px rgba(0, 0, 0, 0.65);
+}
+.mdot-side {
+  min-width: 92px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.mdot-mon {
+  font-family: var(--display);
+  font-size: 23px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--label);
+}
+.mdot-yr {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--label-3);
+  margin-bottom: 10px;
+}
+.mdot-dt {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--label-2);
+}
+.mdot-amt {
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--label);
+}
+.mdot-matrix {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  justify-items: center;
+  min-width: 0;
+}
+.mdot-btn {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  cursor: pointer;
+  background: var(--g0);
+  transition: transform 0.16s var(--spring), box-shadow 0.15s ease;
+}
+.mdot-btn:active:not(:disabled) { transform: scale(0.86); }
+.mdot-btn[data-l='1'] { background: var(--g1); }
+.mdot-btn[data-l='2'] { background: var(--g2); }
+.mdot-btn[data-l='3'] { background: var(--g3); }
+.mdot-btn[data-l='4'] { background: var(--g4); }
+.mdot-btn[data-l='5'] { background: var(--g5); }
+.mdot-btn.fut {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--sep);
+  opacity: 0.45;
+  cursor: default;
+}
+.mdot-btn.today {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--label);
+}
+.mdot-btn.sel:not(.today) {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--tint);
+}
+.mdot-empty {
+  width: 22px;
+  height: 22px;
+}

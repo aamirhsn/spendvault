@@ -4,9 +4,9 @@ import { parseISO, todayISO } from '../lib/format';
 
 type Fmt = (n: number) => string;
 
-/* Plain, minimal month calendar heatmap for the top of Home.
-   Only shows the month title, circular green density tiles for everyday spending,
-   and the tapped date's spend number when selected. */
+/* Pure Dot-Matrix month calendar (Option D):
+   Stacked month/year + selected everyday spend on the left,
+   minimal single-color green density dots on the right. */
 
 const levelOf = (r: number) => (r <= 0 ? 0 : r <= 0.5 ? 1 : r <= 1 ? 2 : r <= 1.5 ? 3 : r <= 2.5 ? 4 : 5);
 
@@ -17,7 +17,7 @@ export function MonthCal(p: {
   fmt: Fmt;
 }) {
   const today = todayISO();
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = useState(today);
   const now = parseISO(today);
   const y = now.getFullYear();
   const m = now.getMonth();
@@ -44,31 +44,26 @@ export function MonthCal(p: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.txns, p.limit, monthKey, today]);
 
-  const lead = (new Date(y, m, 1).getDay() + 6) % 7;
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7; // Monday-first
   const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: dim }, (_, i) => i + 1)];
   const iso = (d: number) => `${monthKey}-${String(d).padStart(2, '0')}`;
-  const monthName = now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  const selSpend = sel ? daily.get(sel) ?? 0 : 0;
+  const shortMon = now.toLocaleDateString(undefined, { month: 'short' }).toUpperCase();
+  const selDate = parseISO(sel);
+  const selLabel = sel === today ? 'Today' : selDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const selSpend = daily.get(sel) ?? 0;
 
   return (
-    <div className="card mcal2">
-      <div className="mcal2-plain-head">
-        <span className="mcal2-plain-month">{monthName}</span>
-        {sel && (
-          <span className="mcal2-sel-chip num">
-            {sel === today ? 'Today' : parseISO(sel).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-            {' · '}
-            <b>{p.fmt(selSpend)}</b>
-          </span>
-        )}
+    <div className="card mdot-card" role="region" aria-label={`${shortMon} ${y} spending calendar`}>
+      <div className="mdot-side">
+        <div className="mdot-mon">{shortMon}</div>
+        <div className="mdot-yr">{y}</div>
+        <div className="mdot-dt">{selLabel}</div>
+        <div className="mdot-amt num">{p.fmt(selSpend)}</div>
       </div>
 
-      <div className="mcal2-grid" role="grid" aria-label={`${monthName} daily spending`}>
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <span key={i} className="mcal2-wd">{d}</span>
-        ))}
+      <div className="mdot-matrix" role="grid" aria-label={`${shortMon} ${y} daily spending dots`}>
         {cells.map((d, i) => {
-          if (d == null) return <span key={`e${i}`} className="mcal2-empty" />;
+          if (d == null) return <span key={`e${i}`} className="mdot-empty" />;
           const key = iso(d);
           const future = d > dom;
           const v = daily.get(key) ?? 0;
@@ -79,14 +74,12 @@ export function MonthCal(p: {
             <button
               key={key}
               type="button"
-              className={`mcal2-d${isToday ? ' today' : ''}${isSel ? ' sel' : ''}${future ? ' fut' : ''}`}
+              className={`mdot-btn${future ? ' fut' : ''}${isToday ? ' today' : ''}${isSel ? ' sel' : ''}`}
               data-l={lvl}
               disabled={future}
-              onClick={() => setSel((cur) => (cur === key ? null : key))}
-              aria-label={`${d} ${monthName}: ${p.fmt(v)}`}
-            >
-              <span>{d}</span>
-            </button>
+              onClick={() => setSel(key)}
+              aria-label={`${d} ${shortMon}: ${p.fmt(v)}`}
+            />
           );
         })}
       </div>
