@@ -2776,3 +2776,228 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   background: color-mix(in srgb, var(--tint) 16%, transparent);
   color: var(--tint);
 }
+
+/* =====================================================================
+   Revamped Add Spend Sheet (Mintday-inspired Amount Hero + Tile Grid + Pad)
+   ===================================================================== */
+.sf {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: calc(var(--vvh, 100dvh) - var(--safe-t) - 108px);
+}
+.sf-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 14px 16px;
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--hc, var(--tint)) 18%, transparent), transparent 72%),
+    var(--card);
+  box-shadow: inset 0 0 0 0.5px var(--sep), 0 8px 24px -18px rgba(0, 0, 0, 0.25);
+  transition: background 0.3s ease;
+  flex: 1;
+  min-height: 168px;
+}
+.sf-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hc, var(--tint)) 14%, var(--card));
+  color: var(--label);
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--hc, var(--tint)) 28%, transparent);
+  max-width: 90%;
+  transition: transform 0.18s var(--spring);
+}
+.sf-cat-pill:active { transform: scale(0.95); }
+
+.sf-amount {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: clamp(46px, 14vw, 66px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: proportional-nums;
+  font-feature-settings: 'tnum' 0;
+  color: var(--label);
+  transition: color 0.18s ease;
+}
+.sf-amount .cur {
+  font-size: 0.52em;
+  font-weight: 650;
+  color: var(--label-2);
+}
+.sf-amount.empty { color: var(--label-3); }
+
+.sf-desc-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 300px);
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--fill) 78%, transparent);
+  color: var(--label-2);
+  transition: box-shadow 0.2s ease, background 0.2s ease;
+}
+.sf-desc-wrap:focus-within {
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--hc, var(--tint)), 0 4px 12px -6px color-mix(in srgb, var(--hc, var(--tint)) 45%, transparent);
+  color: var(--label);
+}
+.sf-desc-wrap svg { flex: none; opacity: 0.72; }
+.sf-desc-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--label);
+  font-size: 14.5px;
+  font-weight: 550;
+  text-align: center;
+}
+.sf-desc-wrap input::placeholder { color: var(--label-3); font-weight: 500; }
+
+.sf-err {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--red);
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+
+/* Metadata 2-column compact tile grid */
+.sf-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sf-tile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 54px;
+  padding: 0 11px;
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--label);
+  text-align: left;
+  min-width: 0;
+  box-shadow: inset 0 0 0 0.5px var(--sep);
+  transition: transform 0.18s var(--spring), background 0.2s ease;
+}
+.sf-tile:active { transform: scale(0.965); }
+.sf-tile.on {
+  background: color-mix(in srgb, var(--tint) 10%, var(--card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 32%, transparent);
+}
+.sf-tile-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--fill);
+  color: var(--label);
+}
+.sf-tile-ic.date { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+.sf-tile-ic.merchant { background: color-mix(in srgb, var(--indigo) 13%, transparent); color: var(--indigo); }
+.sf-tile-ic.gift { background: color-mix(in srgb, var(--pink) 13%, transparent); color: var(--pink); }
+.sf-tile-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.sf-tile-txt small {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--label-2);
+  line-height: 1.15;
+}
+.sf-tile-txt b {
+  font-family: var(--display);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Tactile Keypad */
+.sf-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.sf-key {
+  height: 52px;
+  border-radius: 17px;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 600;
+  background: var(--card);
+  color: var(--label);
+  box-shadow: inset 0 0 0 0.5px var(--sep), 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: transform 0.14s var(--spring), background 0.1s ease;
+}
+.sf-key.util {
+  background: color-mix(in srgb, var(--fill) 78%, transparent);
+  color: var(--label-2);
+  box-shadow: none;
+}
+.sf-key:active {
+  background: var(--fill-2);
+  transform: scale(0.94);
+}
+@media (min-height: 820px) {
+  .sf-key { height: 56px; }
+}
+
+/* Signature Save Button */
+.sf-save {
+  width: 100%;
+  height: 54px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #12b87a 0%, #0d9460 100%);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 16.5px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  box-shadow: 0 10px 22px -10px rgba(16, 163, 107, 0.55);
+  transition: transform 0.18s var(--spring), filter 0.18s ease;
+}
+.sf-save:active { transform: scale(0.975); filter: brightness(0.96); }
+.sf-save-sub {
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 650;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.22);
+}

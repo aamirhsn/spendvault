@@ -10,8 +10,7 @@ import { PAYMENT_LABELS } from '../components/TxnRow';
 import { LogoTile } from './GiftCards';
 import { CatIcon, categoryColor } from '../components/CatIcon';
 import { cardFinishKey, finishFor } from '../lib/finishes';
-import { IBank, ICalendar, ICard, ICheck, IEdit, IEllipsis, IGift, IScan, IStore, ITrash, IWallet } from '../components/Icons';
-
+import { IBank, ICalendar, ICard, ICheck, IChevron, IEdit, IEllipsis, IGift, IScan, IStore, ITrash, IWallet } from '../components/Icons';
 
 function currencySymbol(c: string) {
   try {
@@ -32,13 +31,11 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   const [ptype, setPtype] = useState<PaymentType>(init.payment?.type ?? (cards.length ? 'card' : 'upi'));
   const [cardId, setCardId] = useState(init.payment?.cardId ?? cards[0]?.id ?? '');
   const [merchantId, setMerchantId] = useState(init.merchantId ?? '');
-  const [notes, setNotes] = useState(init.notes ?? '');
   const [useGift, setUseGift] = useState((init.giftCards?.length ?? 0) > 0);
   const [gifts, setGifts] = useState<Record<string, string>>(() =>
     Object.fromEntries((init.giftCards ?? []).map((g) => [g.giftCardId, g.amount ? String(g.amount) : ''])),
   );
   const [error, setError] = useState('');
-  // Gift cards chosen before an amount was typed (e.g. “Spend with this card”) follow the amount.
   const [autoGift, setAutoGift] = useState<Set<string>>(() => new Set((init.giftCards ?? []).filter((g) => !g.amount).map((g) => g.giftCardId)));
 
   const giftOptions = useMemo(
@@ -67,6 +64,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       return next;
     });
   }, [amt, autoGift, giftCards]);
+
   const giftUses: GiftCardUse[] = useGift
     ? Object.entries(gifts).map(([giftCardId, v]) => ({ giftCardId, amount: round2(Number(v) || 0) })).filter((u) => u.amount > 0)
     : [];
@@ -96,7 +94,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
     if (ptype === 'card' && !cardId) return setError('Choose a card, or add one in the Cards tab.');
     for (const u of giftUses) {
       const opt = giftOptions.find((o) => o.g.id === u.giftCardId);
-      if (!opt || u.amount > opt.available + 0.001) return setError(`Gift card amount is more than its balance.`);
+      if (!opt || u.amount > opt.available + 0.001) return setError('Gift card amount is more than its balance.');
     }
     if (giftSum > amt + 0.001) return setError('Gift cards cover more than the bill amount.');
     if (ptype === 'giftcard' && Math.abs(remainder) > 0.001) return setError('“Gift card only” needs gift cards to cover the full amount.');
@@ -109,24 +107,22 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       payment: ptype === 'card' ? { type: 'card', cardId } : { type: ptype },
       giftCards: giftUses,
       merchantId: merchantId || undefined,
-      notes: notes.trim(),
+      notes: edit?.notes ?? '',
     });
     toast(edit ? 'Spend updated' : 'Spend added');
     onClose();
   };
 
-
   const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return todayISO(d); })();
   const selCard = cards.find((c) => c.id === cardId);
   const merchant = merchants.find((m) => m.id === merchantId);
   const fmt = (n: number) => money(n, settings.currency);
-  const [picker, setPicker] = useState<null | 'category' | 'other' | 'pay' | 'date' | 'merchant' | 'gift' | 'note'>(null);
+  const [picker, setPicker] = useState<null | 'category' | 'other' | 'pay' | 'date' | 'merchant' | 'gift'>(null);
   const [otherName, setOtherName] = useState('');
   const usedCustom = useMemo(() => [...new Set(data.transactions.map((t) => t.category).filter(isCustomCategory))].slice(0, 12), [data.transactions]);
   const [armDelete, setArmDelete] = useState(false);
-  const payIcon: Record<string, React.ReactNode> = { card: <ICard />, upi: <IScan />, cash: <IWallet />, netbanking: <IBank />, wallet: <IWallet />, giftcard: <IGift />, other: <IEllipsis /> };
+  const payIcon: Record<string, React.ReactNode> = { card: <ICard width={17} />, upi: <IScan width={17} />, cash: <IWallet width={17} />, netbanking: <IBank width={17} />, wallet: <IWallet width={17} />, giftcard: <IGift width={17} />, other: <IEllipsis width={17} /> };
 
-  // ---- custom keypad ----
   const press = useCallback((k: string) => {
     setError('');
     setAmount((cur) => {
@@ -138,10 +134,12 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       return cur + k;
     });
   }, []);
+
   useEffect(() => {
     if (picker) return;
     const h = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (/^[0-9]$/.test(e.key)) press(e.key);
       else if (e.key === '.' || e.key === ',') press('.');
       else if (e.key === 'Backspace') press('del');
@@ -151,46 +149,139 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
     return () => window.removeEventListener('keydown', h);
   });
 
+  const hasGiftOptions = giftCards.some((g) => !g.archived && g.balance > 0) || useGift;
   const chosenGifts = giftCards.filter((g) => gifts[g.id] !== undefined && (Number(gifts[g.id]) > 0 || autoGift.has(g.id)));
   const display = amount ? Number(amount.split('.')[0] || 0).toLocaleString(settings.currency === 'INR' ? 'en-IN' : undefined) + (amount.includes('.') ? '.' + amount.split('.')[1] : '') : '0';
   const dateLabel = date === todayISO() ? 'Today' : date === yesterday ? 'Yesterday' : prettyDate(date);
   const payLabel = ptype === 'card' ? (selCard ? `${selCard.name || selCard.bank} ••${selCard.last4}` : 'Choose card') : PAYMENT_LABELS[ptype];
+  const catColor = categoryColor(category);
 
   return (
-    <Sheet open onClose={onClose} title={edit ? 'Edit Spend' : 'New Spend'}
-      actions={edit ? <CBtn icon={<ITrash />} label={armDelete ? 'Tap again to delete' : 'Delete'} variant="danger" onClick={async () => {
-        if (!armDelete) { setArmDelete(true); toast('Tap 🗑 again to delete', { kind: 'warn' }); return; }
-        await deleteTransaction(edit.id); toast('Spend deleted', { kind: 'info' }); onClose();
-      }} /> : undefined}>
-      <div className="entry">
-        <div className="entry-amount" style={{ ['--hc' as string]: categoryColor(category) }}>
-          <div className={`entry-num ${amount ? '' : 'empty'} ${error ? 'shake' : ''}`} aria-live="polite" aria-label={`Amount ${fmt(amt)}`}>
-            <span className="cur">{currencySymbol(settings.currency)}</span>{display}
-          </div>
-          <button className="entry-desc" onClick={() => setPicker('note')}>{description.trim() || 'Add description'}<IEdit width={14} /></button>
-        </div>
-
-        <div className="tags">
-          <button className="tagbtn" onClick={() => setPicker('category')}><CatIcon name={category} size={22} round solid />{category}</button>
-          <button className="tagbtn" onClick={() => setPicker('pay')}>
-            {ptype === 'card' && selCard ? <span className="mini-card" style={{ background: finishFor(cardFinishKey(selCard)).bg, width: 24, height: 16 }} /> : payIcon[ptype]}{payLabel}
+    <Sheet
+      open
+      onClose={onClose}
+      title={edit ? 'Edit spend' : 'Add spend'}
+      actions={edit ? (
+        <CBtn
+          icon={<ITrash />}
+          label={armDelete ? 'Tap again to delete' : 'Delete'}
+          variant="danger"
+          onClick={async () => {
+            if (!armDelete) { setArmDelete(true); toast('Tap trash again to delete', { kind: 'warn' }); return; }
+            await deleteTransaction(edit.id);
+            toast('Spend deleted', { kind: 'info' });
+            onClose();
+          }}
+        />
+      ) : undefined}
+    >
+      <div className="sf">
+        {/* Category-tinted Amount & Description Hero */}
+        <div className="sf-hero" style={{ ['--hc' as string]: catColor }}>
+          <button type="button" className="sf-cat-pill" onClick={() => setPicker('category')}>
+            <CatIcon name={category} size={22} round solid />
+            <span className="ellipsis">{category}</span>
+            <IChevron width={13} height={13} style={{ opacity: 0.55, transform: 'rotate(90deg)' }} />
           </button>
-          <button className="tagbtn" onClick={() => setPicker('date')}><ICalendar />{dateLabel}</button>
-          {merchants.length > 0 && <button className={`tagbtn ${merchant ? '' : 'ghost'}`} onClick={() => setPicker('merchant')}><IStore />{merchant ? merchant.name || merchant.vpa : 'Merchant'}</button>}
-          {giftCards.some((g) => !g.archived && g.balance > 0) || useGift ? (
-            <button className={`tagbtn ${useGift && chosenGifts.length ? '' : 'ghost'}`} onClick={() => setPicker('gift')}><IGift />{useGift && chosenGifts.length ? `${chosenGifts.length === 1 ? giftName(chosenGifts[0]) : `${chosenGifts.length} gift cards`}${giftSum > 0 ? ` · ${fmt(giftSum)}` : ''}` : 'Gift card'}</button>
-          ) : null}
-          <button className={`tagbtn ${notes ? '' : 'ghost'}`} onClick={() => setPicker('note')}><IEdit />{notes ? 'Note' : 'Add note'}</button>
+
+          <div className={`sf-amount ${amount ? '' : 'empty'} ${error ? 'shake' : ''}`} aria-live="polite" aria-label={`Amount ${fmt(amt)}`}>
+            <span className="cur">{currencySymbol(settings.currency)}</span>
+            <span className="digits">{display}</span>
+          </div>
+
+          <label className="sf-desc-wrap">
+            <IEdit width={15} height={15} aria-hidden="true" />
+            <input
+              type="text"
+              placeholder="What was this for?"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={120}
+              enterKeyHint="done"
+            />
+          </label>
+
+          {error && <div className="sf-err">{error}</div>}
         </div>
 
-        <div className="keypad-grid" role="group" aria-label="Number pad">
+        {/* Sleek Structured Metadata Controls */}
+        <div className="sf-meta">
+          <button type="button" className="sf-tile" onClick={() => setPicker('pay')}>
+            <span className="sf-tile-ic">
+              {ptype === 'card' && selCard ? (
+                <span className="mini-card" style={{ background: finishFor(cardFinishKey(selCard)).bg, width: 26, height: 17, borderRadius: 4 }} />
+              ) : (
+                payIcon[ptype]
+              )}
+            </span>
+            <span className="sf-tile-txt">
+              <small>Paid with</small>
+              <b className="ellipsis">{payLabel}</b>
+            </span>
+          </button>
+
+          <button type="button" className="sf-tile" onClick={() => setPicker('date')}>
+            <span className="sf-tile-ic date"><ICalendar width={17} /></span>
+            <span className="sf-tile-txt">
+              <small>Date</small>
+              <b className="ellipsis">{dateLabel}</b>
+            </span>
+          </button>
+
+          {merchants.length > 0 && (
+            <button type="button" className={`sf-tile ${merchant ? 'on' : ''}`} onClick={() => setPicker('merchant')}>
+              <span className="sf-tile-ic merchant"><IStore width={17} /></span>
+              <span className="sf-tile-txt">
+                <small>Merchant</small>
+                <b className="ellipsis">{merchant ? merchant.name || merchant.vpa : 'Optional'}</b>
+              </span>
+            </button>
+          )}
+
+          {hasGiftOptions && (
+            <button type="button" className={`sf-tile ${useGift && chosenGifts.length ? 'on' : ''}`} onClick={() => setPicker('gift')}>
+              <span className="sf-tile-ic gift"><IGift width={17} /></span>
+              <span className="sf-tile-txt">
+                <small>Gift card</small>
+                <b className="ellipsis">
+                  {useGift && chosenGifts.length
+                    ? giftSum > 0
+                      ? fmt(giftSum)
+                      : chosenGifts.length === 1
+                        ? giftName(chosenGifts[0])
+                        : `${chosenGifts.length} cards`
+                    : 'Split pay'}
+                </b>
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* Modern Tactile Number Pad */}
+        <div className="sf-pad" role="group" aria-label="Number pad">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => (
-            <button key={k} className="kp" onClick={() => press(k)} aria-label={k === 'del' ? 'Delete' : k === '.' ? 'Decimal point' : k}>
-              {k === 'del' ? '⌫' : k}
+            <button
+              key={k}
+              type="button"
+              className={`sf-key ${k === 'del' || k === '.' ? 'util' : ''}`}
+              onClick={() => press(k)}
+              aria-label={k === 'del' ? 'Delete' : k === '.' ? 'Decimal point' : k}
+            >
+              {k === 'del' ? (
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 6H9l-6 6 6 6h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z" />
+                  <path d="M17 10l-4 4M13 10l4 4" />
+                </svg>
+              ) : k}
             </button>
           ))}
         </div>
-        <button className="btn primary entry-save" onClick={save}><ICheck strokeWidth={2.6} width={20} /> {edit ? 'Save Changes' : 'Add Spend'}</button>
+
+        <button type="button" className="sf-save" onClick={save}>
+          <ICheck strokeWidth={2.6} width={20} />
+          <span>{edit ? 'Save changes' : amt > 0 ? `Add ${fmt(amt)}` : 'Add spend'}</span>
+          {useGift && giftSum > 0 && <em className="sf-save-sub">−{fmt(giftSum)} gift</em>}
+        </button>
       </div>
 
       {picker === 'category' && (
@@ -199,10 +290,15 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
             {CATEGORIES.map((c) => {
               const on = c.name === 'Other' ? category === 'Other' || isCustomCategory(category) : category === c.name;
               return (
-                <button key={c.name} className={`cat-pick ${on ? 'on' : ''}`} onClick={() => {
-                  if (c.name === 'Other') { setOtherName(isCustomCategory(category) ? category : ''); setPicker('other'); }
-                  else { setCategory(c.name); setPicker(null); }
-                }}>
+                <button
+                  key={c.name}
+                  type="button"
+                  className={`cat-pick ${on ? 'on' : ''}`}
+                  onClick={() => {
+                    if (c.name === 'Other') { setOtherName(isCustomCategory(category) ? category : ''); setPicker('other'); }
+                    else { setCategory(c.name); setPicker(null); }
+                  }}
+                >
                   <CatIcon name={c.name} size={44} solid={on} />
                   <span>{c.name === 'Other' && isCustomCategory(category) ? category : c.name}</span>
                 </button>
@@ -233,18 +329,30 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
             {cards.length > 0 && (
               <Group header="Cards">
                 {cards.map((c) => (
-                  <NavRow key={c.id} icon={<span className="mini-card" style={{ background: finishFor(cardFinishKey(c)).bg, width: 34, height: 22 }} />} iconBg="transparent"
-                    title={c.name || c.bank} subtitle={`${c.bank} · ••${c.last4}`} chevron={false}
+                  <NavRow
+                    key={c.id}
+                    icon={<span className="mini-card" style={{ background: finishFor(cardFinishKey(c)).bg, width: 34, height: 22 }} />}
+                    iconBg="transparent"
+                    title={c.name || c.bank}
+                    subtitle={`${c.bank} · ••${c.last4}`}
+                    chevron={false}
                     right={ptype === 'card' && cardId === c.id ? <ICheck style={{ color: 'var(--tint)' }} /> : undefined}
-                    onClick={() => { setPtype('card'); setCardId(c.id); setPicker(null); }} />
+                    onClick={() => { setPtype('card'); setCardId(c.id); setPicker(null); }}
+                  />
                 ))}
               </Group>
             )}
             <Group header="Other">
               {(['upi', 'cash', 'netbanking', 'wallet', 'giftcard', 'other'] as PaymentType[]).map((m) => (
-                <NavRow key={m} icon={payIcon[m]} iconBg="var(--tint)" title={PAYMENT_LABELS[m]} chevron={false}
+                <NavRow
+                  key={m}
+                  icon={payIcon[m]}
+                  iconBg="var(--tint)"
+                  title={PAYMENT_LABELS[m]}
+                  chevron={false}
                   right={ptype === m ? <ICheck style={{ color: 'var(--tint)' }} /> : undefined}
-                  onClick={() => { setPtype(m); if (m === 'giftcard') { setUseGift(true); setPicker('gift'); } else setPicker(null); }} />
+                  onClick={() => { setPtype(m); if (m === 'giftcard') { setUseGift(true); setPicker('gift'); } else setPicker(null); }}
+                />
               ))}
             </Group>
           </div>
@@ -257,7 +365,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
             <div className="choice-row" style={{ padding: '2px 0', margin: 0, flexWrap: 'wrap' }}>
               {[0, 1, 2, 3].map((n) => {
                 const d = new Date(); d.setDate(d.getDate() - n); const iso = todayISO(d);
-                return <button key={n} className={`cchip ${date === iso ? 'on' : ''}`} onClick={() => { setDate(iso); setPicker(null); }}>{n === 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long' })}</button>;
+                return <button type="button" key={n} className={`cchip ${date === iso ? 'on' : ''}`} onClick={() => { setDate(iso); setPicker(null); }}>{n === 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long' })}</button>;
               })}
             </div>
             <Group><FieldRow icon={<ICalendar />} tile="#ff3b30" label="Pick a date"><input type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} /></FieldRow></Group>
@@ -270,9 +378,14 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
           <Group>
             <NavRow title="None" chevron={false} right={!merchantId ? <ICheck style={{ color: 'var(--tint)' }} /> : undefined} onClick={() => { setMerchantId(''); setPicker(null); }} />
             {merchants.map((m) => (
-              <NavRow key={m.id} title={m.name || m.vpa} subtitle={m.mcc ? `MCC ${m.mcc}` : m.vpa} chevron={false}
+              <NavRow
+                key={m.id}
+                title={m.name || m.vpa}
+                subtitle={m.mcc ? `MCC ${m.mcc}` : m.vpa}
+                chevron={false}
                 right={merchantId === m.id ? <ICheck style={{ color: 'var(--tint)' }} /> : undefined}
-                onClick={() => { pickMerchant(m.id); setPicker(null); }} />
+                onClick={() => { pickMerchant(m.id); setPicker(null); }}
+              />
             ))}
           </Group>
         </Sheet>
@@ -297,18 +410,6 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
               ))}
             </Group>
           </div>
-        </Sheet>
-      )}
-
-      {picker === 'note' && (
-        <Sheet open onClose={() => setPicker(null)} title="Details" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={() => setPicker(null)} />}>
-          <form onSubmit={(e) => { e.preventDefault(); setPicker(null); }}>
-            <Group>
-              <FieldRow icon={<IEdit />} tile="#8e8e93" label="Description"><input autoFocus placeholder="e.g. Dinner with friends" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={120} enterKeyHint="done" /></FieldRow>
-              <FieldRow icon={<IEdit />} tile="#5856d6" label="Note"><input placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} enterKeyHint="done" /></FieldRow>
-            </Group>
-            <button type="submit" hidden />
-          </form>
         </Sheet>
       )}
     </Sheet>
