@@ -186,12 +186,12 @@ export function Home() {
           />
         </div>
 
-        {/* MONTHLY SPENDING BUDGET CARD (previous Spending view design) */}
-        <div className="card pad anim-rise d1">
+        {/* COMPACT MONTHLY SPENDING BUDGET CARD */}
+        <div className="card bud-mini anim-rise d1">
           <div className="row between">
             <div>
               <div className="label-xs">Monthly spending · {monthLabel(selectedMonth, true)}</div>
-              <div className="mcal-total num" style={{ marginTop: 4 }}>{fmt(monthStats.month)}</div>
+              <div className="bud-mini-amt num">{fmt(monthStats.month)}</div>
             </div>
             <button type="button" className="rhythm-budget-pill" onClick={() => setBudgets(true)}>
               <span>{limitTotal > 0 ? `Budget ${fmt(limitTotal)}` : 'Set budget'}</span>
@@ -200,7 +200,7 @@ export function Home() {
           </div>
           {limitTotal > 0 && (
             <>
-              <div className="bar thick" style={{ marginTop: 12 }}>
+              <div className="bar thick" style={{ marginTop: 8, height: 6 }}>
                 <div
                   style={{
                     width: `${Math.min(100, (monthStats.month / limitTotal) * 100)}%`,
@@ -208,29 +208,29 @@ export function Home() {
                   }}
                 />
               </div>
-              <div className="foot muted" style={{ marginTop: 8 }}>
+              <div className="bud-mini-foot num">
                 {remaining >= 0 ? `${fmt(remaining)} left in your budget` : `${fmt(Math.abs(remaining))} over your budget`}
               </div>
             </>
           )}
         </div>
 
-        {/* CLEAN GROUPED UTILITY BAR: TO-DO + MCC SCAN */}
-        <div className="util-bar anim-rise d1">
-          <button type="button" className="util-btn" onClick={nav.openTodos} aria-label="Open to-do list">
-            <IChecklist width={18} height={18} className="util-ic todo" />
-            <span className="util-lbl">To-do</span>
+        {/* PROMINENT TO-DO & MCC SCAN ACTIONS */}
+        <div className="act-row anim-rise d1">
+          <button type="button" className="act-btn act-todo" onClick={nav.openTodos} aria-label="Open to-do list">
+            <IChecklist width={19} height={19} />
+            <span className="act-lbl">To-do</span>
             {dueTodos > 0 ? (
-              <span className="util-count due num">{dueTodos}</span>
+              <span className="act-badge due num">{dueTodos} due</span>
             ) : openTodos.length > 0 ? (
-              <span className="util-count num">{openTodos.length}</span>
+              <span className="act-badge num">{openTodos.length}</span>
             ) : null}
           </button>
-          <span className="util-sep" aria-hidden="true" />
-          <button type="button" className="util-btn" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
-            <IScan width={18} height={18} className="util-ic scan" />
-            <span className="util-lbl">Scan MCC</span>
-            {merchants.length > 0 && <span className="util-count muted num">{merchants.length}</span>}
+
+          <button type="button" className="act-btn act-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
+            <IScan width={19} height={19} />
+            <span className="act-lbl">Scan MCC</span>
+            {merchants.length > 0 && <span className="act-badge num">{merchants.length}</span>}
           </button>
         </div>
 

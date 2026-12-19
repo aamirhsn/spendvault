@@ -201,48 +201,48 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
             />
           </label>
 
-          {/* Pill-shaped Metadata Controls inside Hero */}
-          <div className="sf-pills">
-            <button type="button" className="sf-pill" onClick={() => setPicker('pay')}>
-              <span className="sf-pill-ic">
-                {ptype === 'card' && selCard ? (
-                  <span className="mini-card" style={{ background: finishFor(cardFinishKey(selCard)).bg, width: 22, height: 15, borderRadius: 4 }} />
-                ) : (
-                  payIcon[ptype]
-                )}
-              </span>
-              <span className="ellipsis">{payLabel}</span>
-            </button>
-
-            <button type="button" className="sf-pill" onClick={() => setPicker('date')}>
-              <span className="sf-pill-ic date"><ICalendar width={15} /></span>
-              <span className="ellipsis">{dateLabel}</span>
-            </button>
-
-            {merchants.length > 0 && (
-              <button type="button" className={`sf-pill ${merchant ? 'on' : 'ghost'}`} onClick={() => setPicker('merchant')}>
-                <span className="sf-pill-ic merchant"><IStore width={15} /></span>
-                <span className="ellipsis">{merchant ? merchant.name || merchant.vpa : 'Merchant'}</span>
-              </button>
-            )}
-
-            {hasGiftOptions && (
-              <button type="button" className={`sf-pill ${useGift && chosenGifts.length ? 'on' : 'ghost'}`} onClick={() => setPicker('gift')}>
-                <span className="sf-pill-ic gift"><IGift width={15} /></span>
-                <span className="ellipsis">
-                  {useGift && chosenGifts.length
-                    ? giftSum > 0
-                      ? fmt(giftSum)
-                      : chosenGifts.length === 1
-                        ? giftName(chosenGifts[0])
-                        : `${chosenGifts.length} gifts`
-                    : 'Gift card'}
-                </span>
-              </button>
-            )}
-          </div>
-
           {error && <div className="sf-err">{error}</div>}
+        </div>
+
+        {/* 2×2 Pill-shaped Metadata Controls */}
+        <div className="sf-pills">
+          <button type="button" className="sf-pill" onClick={() => setPicker('pay')}>
+            <span className="sf-pill-ic">
+              {ptype === 'card' && selCard ? (
+                <span className="mini-card" style={{ background: finishFor(cardFinishKey(selCard)).bg, width: 22, height: 15, borderRadius: 4 }} />
+              ) : (
+                payIcon[ptype]
+              )}
+            </span>
+            <span className="ellipsis">{payLabel}</span>
+          </button>
+
+          <button type="button" className="sf-pill" onClick={() => setPicker('date')}>
+            <span className="sf-pill-ic date"><ICalendar width={15} /></span>
+            <span className="ellipsis">{dateLabel}</span>
+          </button>
+
+          {merchants.length > 0 && (
+            <button type="button" className={`sf-pill ${merchant ? 'on' : 'ghost'}`} onClick={() => setPicker('merchant')}>
+              <span className="sf-pill-ic merchant"><IStore width={15} /></span>
+              <span className="ellipsis">{merchant ? merchant.name || merchant.vpa : 'Merchant'}</span>
+            </button>
+          )}
+
+          {hasGiftOptions && (
+            <button type="button" className={`sf-pill ${useGift && chosenGifts.length ? 'on' : 'ghost'}`} onClick={() => setPicker('gift')}>
+              <span className="sf-pill-ic gift"><IGift width={15} /></span>
+              <span className="ellipsis">
+                {useGift && chosenGifts.length
+                  ? giftSum > 0
+                    ? fmt(giftSum)
+                    : chosenGifts.length === 1
+                      ? giftName(chosenGifts[0])
+                      : `${chosenGifts.length} gifts`
+                  : 'Gift card'}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Modern Tactile Number Pad */}

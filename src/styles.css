@@ -2484,58 +2484,89 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   color: var(--label-2);
 }
 
-/* Calm Native iOS Grouped Utility Bar (To-do & Scan MCC) */
-.util-bar {
-  display: flex;
-  align-items: center;
-  height: 46px;
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: inset 0 0 0 0.5px var(--sep);
-  overflow: hidden;
+/* Compact Monthly Spending Budget Card */
+.bud-mini {
+  padding: 11px 14px;
+  border-radius: 20px;
 }
-.util-btn {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  display: inline-flex;
+.bud-mini-amt {
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin-top: 2px;
+}
+.bud-mini-foot {
+  font-size: 11.5px;
+  color: var(--label-2);
+  margin-top: 5px;
+}
+
+/* Prominent High-Visibility To-do & Scan MCC Buttons */
+.act-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.act-btn {
+  height: 54px;
+  padding: 0 14px;
+  border-radius: 18px;
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 12px;
-  color: var(--label);
   font-family: var(--display);
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 750;
   letter-spacing: -0.015em;
-  transition: background 0.15s ease, transform 0.15s var(--spring);
+  min-width: 0;
+  transition: transform 0.18s var(--spring), filter 0.15s ease;
 }
-.util-btn:active { background: var(--fill); transform: scale(0.97); }
-.util-sep {
-  width: 0.5px;
-  height: 22px;
-  background: var(--sep);
+.act-btn:active { transform: scale(0.96); filter: brightness(0.96); }
+.act-todo {
+  background: #fff2d1;
+  color: #3a2300;
+  box-shadow: inset 0 0 0 1.25px #f4c668, 0 6px 14px -10px rgba(180, 83, 9, 0.45);
+}
+.act-todo svg { color: #c46a00; flex: none; }
+.act-scan {
+  background: #e3eeff;
+  color: #0e2445;
+  box-shadow: inset 0 0 0 1.25px #9ec1f8, 0 6px 14px -10px rgba(29, 78, 216, 0.4);
+}
+.act-scan svg { color: #1d5bd6; flex: none; }
+:root[data-theme='dark'] .act-todo {
+  background: #3d2e10;
+  color: #ffefc4;
+  box-shadow: inset 0 0 0 1px rgba(244, 198, 104, 0.45);
+}
+:root[data-theme='dark'] .act-todo svg { color: #ffbe4d; }
+:root[data-theme='dark'] .act-scan {
+  background: #172b47;
+  color: #e2eeff;
+  box-shadow: inset 0 0 0 1px rgba(125, 175, 255, 0.42);
+}
+:root[data-theme='dark'] .act-scan svg { color: #7bb0ff; }
+.act-lbl {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.act-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.1);
+  color: inherit;
   flex: none;
 }
-.util-ic.todo { color: var(--orange); }
-.util-ic.scan { color: var(--indigo); }
-.util-lbl { white-space: nowrap; }
-.util-count {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 99px;
-  display: inline-grid;
-  place-items: center;
-  font-size: 11.5px;
-  font-weight: 700;
-  background: var(--fill);
-  color: var(--label);
-}
-.util-count.muted { color: var(--label-2); }
-.util-count.due {
-  background: color-mix(in srgb, var(--red) 15%, transparent);
-  color: var(--red);
+:root[data-theme='dark'] .act-badge { background: rgba(255, 255, 255, 0.16); }
+.act-badge.due {
+  background: #d92d20;
+  color: #fff;
 }
 
 /* One-time legacy card restore banner */
@@ -2561,27 +2592,37 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   flex: none;
 }
 
-/* Compact Modern Month Calendar (mcal2) */
+/* Compact Modern Month Calendar (mcal2) with distinct tinted surface */
 .mcal2 {
   position: relative;
   overflow: hidden;
   padding: 13px 13px 11px;
   border-radius: 22px;
-  background: var(--card);
-  box-shadow: inset 0 0 0 0.5px var(--sep), 0 10px 28px -18px rgba(0, 0, 0, 0.25);
+  background: linear-gradient(155deg, #ecf6f0 0%, #e1f0e7 100%);
+  box-shadow: inset 0 0 0 1px rgba(16, 163, 107, 0.14), 0 8px 20px -16px rgba(10, 84, 52, 0.35);
   --tone: var(--tint);
-  --m1: #e2f7ec;
-  --m2: #a7e8c6;
-  --m3: #4ec788;
-  --m4: #108652;
-  --m5: #0a5434;
+  --m1: #c9edd9;
+  --m2: #87dbb0;
+  --m3: #3ebe7d;
+  --m4: #0e7d4b;
+  --m5: #084a2d;
 }
 :root[data-theme='dark'] .mcal2 {
-  --m1: #112d21;
-  --m2: #164733;
-  --m3: #196e4c;
-  --m4: #1d9666;
-  --m5: #25c484;
+  background: linear-gradient(155deg, #16221d 0%, #111b17 100%);
+  box-shadow: inset 0 0 0 1px rgba(47, 208, 138, 0.16), 0 8px 22px -14px rgba(0, 0, 0, 0.65);
+  --m1: #163a2a;
+  --m2: #1c543c;
+  --m3: #1e7a54;
+  --m4: #22a06c;
+  --m5: #2cd08d;
+}
+.mcal2 .mcal2-d[data-l='0'] {
+  background: rgba(255, 255, 255, 0.68);
+  color: #365043;
+}
+:root[data-theme='dark'] .mcal2 .mcal2-d[data-l='0'] {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(220, 238, 229, 0.62);
 }
 .mcal2.tone-warn { --tone: var(--orange); }
 .mcal2.tone-bad { --tone: var(--red); }
@@ -3012,28 +3053,28 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 }
 .mcal2-sel-chip b { color: var(--label); font-weight: 750; }
 
-/* Pill-shaped Metadata Controls inside Hero */
+/* 2×2 Pill-shaped Metadata Controls */
 .sf-pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 7px;
-  margin-top: 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
   width: 100%;
 }
 .sf-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 40px;
-  padding: 0 14px 0 7px;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 42px;
+  padding: 0 14px 0 8px;
   border-radius: 999px;
   background: var(--card);
   color: var(--label);
   font-family: var(--display);
   font-size: 13.5px;
   font-weight: 650;
-  max-width: 100%;
+  min-width: 0;
   box-shadow: inset 0 0 0 0.5px var(--sep);
   transition: transform 0.18s var(--spring), background 0.2s ease;
 }
