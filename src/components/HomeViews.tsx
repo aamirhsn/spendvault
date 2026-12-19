@@ -19,12 +19,10 @@ export function SpendingViewSheet({
   open,
   onClose,
   selectedMonth,
-  onEditBudgets,
 }: {
   open: boolean;
   onClose: () => void;
   selectedMonth: string;
-  onEditBudgets: () => void;
 }) {
   const { data } = useStore();
   const nav = useNav();
@@ -44,10 +42,6 @@ export function SpendingViewSheet({
     }
     return { month };
   }, [txns, selectedMonth]);
-
-  const catBudgets = settings.categoryBudgets ?? {};
-  const sumCats = Object.values(catBudgets).reduce((a, v) => a + (v || 0), 0);
-  const limitTotal = settings.monthlyBudget || sumCats;
 
   const weekDays = useMemo(() => {
     const end = addDaysISO(today, weekOffset * 7);
@@ -87,11 +81,6 @@ export function SpendingViewSheet({
       open={open}
       onClose={onClose}
       title="Spending"
-      actions={
-        <button type="button" className="textbtn bold" onClick={onEditBudgets}>
-          {limitTotal ? 'All limits' : 'Set total'}
-        </button>
-      }
     >
       <div className="stack-lg">
         {/* Daily Rhythm Blue Bento */}
@@ -206,16 +195,18 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
   const credit = useMemo(() => cards.filter((c) => c.kind === 'credit'), [cards]);
   const cardModels = useMemo(
     () =>
-      credit.map((c) => {
-        const due = c.dueDay ? nextDayOfMonth(c.dueDay) : null;
-        const days = due ? daysUntil(due) : null;
-        const over = c.overdue ?? 0;
-        const owed = (c.totalDue ?? 0) + over;
-        const monthSpends = txns.filter((t) => t.payment.type === 'card' && t.payment.cardId === c.id && monthKey(t.date) === curMonth);
-        const monthTotal = monthSpends.reduce((a, t) => a + t.amount, 0);
-        const shortName = (c.name || c.bank).split(/\s+/)[0].slice(0, 7);
-        return { c, due, days, owed, over, monthSpends, monthTotal, shortName };
-      }),
+      credit
+        .map((c) => {
+          const due = c.dueDay ? nextDayOfMonth(c.dueDay) : null;
+          const days = due ? daysUntil(due) : null;
+          const over = c.overdue ?? 0;
+          const owed = (c.totalDue ?? 0) + over;
+          const monthSpends = txns.filter((t) => t.payment.type === 'card' && t.payment.cardId === c.id && monthKey(t.date) === curMonth);
+          const monthTotal = monthSpends.reduce((a, t) => a + t.amount, 0);
+          const shortName = (c.name || c.bank).split(/\s+/)[0].slice(0, 7);
+          return { c, due, days, owed, over, monthSpends, monthTotal, shortName };
+        })
+        .filter((m) => m.monthTotal > 0),
     [credit, txns, curMonth],
   );
 
@@ -338,6 +329,21 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
               )}
             </section>
 
+            <section>
+              <div className="section-label">
+                Card utilisation
+                <button type="button" className="link" onClick={openCards}>
+                  Manage <IChevron width={13} />
+                </button>
+              </div>
+              <UtilMatrix cards={cards} txns={txns} fmt={fmt} onOpen={openCards} />
+            </section>
+          </>
+        ) : credit.length > 0 ? (
+          <>
+            <div className="card pad foot muted center">
+              No credit card spends logged in {monthLabel(curMonth)}.
+            </div>
             <section>
               <div className="section-label">
                 Card utilisation

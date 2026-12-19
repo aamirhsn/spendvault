@@ -111,8 +111,9 @@ export function CategoryBudgetsCard({ selectedMonth }: { selectedMonth: string }
       <section className="msplit-card anim-rise d2" aria-label="Category budgets">
         <div className="msplit-head">
           <h3>Category budgets</h3>
-          <button type="button" className="link" onClick={() => setShowAll((v) => !v)}>
-            {showAll ? 'Show fewer' : 'All categories'} <IChevron width={13} />
+          <button type="button" className="msplit-link" onClick={() => setShowAll((v) => !v)}>
+            <span>{showAll ? 'Show fewer' : 'All categories'}</span>
+            <IChevron width={13} height={13} />
           </button>
         </div>
 

@@ -3,12 +3,12 @@ import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, todayISO } from '../lib/format';
 import { Bars, type Point } from '../components/Charts';
-import { BudgetsSheet, fixedCats } from '../components/Budgets';
+import { BudgetsSheet, budgetColor, fixedCats } from '../components/Budgets';
 import { CategoryBudgetsCard } from '../components/CategoryBudgetsCard';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
 import { MonthCal } from '../components/MonthCal';
 import { sortTodos } from '../components/Todos';
-import { IChecklist, IChevron, IMessage, IScan, ISettings } from '../components/Icons';
+import { IChecklist, IChevron, IEdit, IMessage, IScan, ISettings } from '../components/Icons';
 import { CBtn } from '../components/ui';
 
 function cycleSpend(
@@ -122,16 +122,14 @@ export function Home() {
   const hasBudget = limitTotal > 0;
   const budgetPct = hasBudget ? Math.round((monthStats.month / limitTotal) * 100) : 0;
 
-  // Safe to spend works on everyday spending only: fixed lump sums (rent, EMIs...) are set aside first.
+  // Everyday budget scale for the calendar heatmap (fixed lump sums are excluded).
   const fixed = fixedCats(settings);
   const spentIn = (c: string) => monthStats.byCat.get(c) ?? 0;
   const fixedScope = [...fixed].filter((c) => (budget ? true : (catBudgets[c] ?? 0) > 0));
-  const fixedPaid = fixedScope.reduce((a, c) => a + spentIn(c), 0);
   const fixedReserved = fixedScope.reduce((a, c) => a + Math.max(catBudgets[c] ?? 0, spentIn(c)), 0);
   const varLimit = budget
     ? Math.max(0, budget - fixedReserved)
     : catBudgetList.filter((b) => !fixed.has(b.name)).reduce((a, b) => a + b.limit, 0);
-  const varSpent = [...monthStats.byCat.entries()].filter(([c]) => !fixed.has(c)).reduce((a, [, v]) => a + v, 0);
 
   // Card dues & credit utilisation summary
   const creditSummary = useMemo(() => {
@@ -158,14 +156,7 @@ export function Home() {
   }, [cards, txns, hide, cur]);
 
   const todayFormatted = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  const dom = now.getDate();
-  const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const pacePct = Math.min(100, Math.max(0, (dom / dim) * 100));
-  const varSpentPct = varLimit > 0 ? Math.min(100, Math.max(0, (varSpent / varLimit) * 100)) : 0;
-  const varRemaining = varLimit - varSpent;
-  const varExpected = (varLimit * dom) / dim;
-  const paceTone = !varLimit ? 'none' : varRemaining < 0 ? 'bad' : varSpent > varExpected * 1.1 ? 'warn' : 'good';
-  const paceLabel = { none: '', bad: 'Over budget', warn: 'Fast pace', good: 'On track' }[paceTone];
+  const remaining = limitTotal - monthStats.month;
 
   return (
     <div className="screen sv-home">
@@ -191,45 +182,38 @@ export function Home() {
             txns={txns}
             isFixed={(c) => fixed.has(c)}
             limit={varLimit}
-            spent={varSpent}
-            hasBudget={hasBudget}
-            fixed={fixedReserved > 0 ? { reserved: fixedReserved, paid: fixedPaid } : undefined}
             fmt={fmt}
-            onBudget={() => setBudgets(true)}
           />
         </div>
 
-        {/* SEPARATE BUDGET PROGRESS BOX */}
-        <button
-          type="button"
-          className={`card bprog-card tone-${paceTone} anim-rise d1`}
-          onClick={() => setBudgets(true)}
-        >
-          <div className="bprog-top">
-            <span className="bprog-title">Budget pace</span>
-            {paceLabel ? (
-              <span className="mcal2-pill">{paceLabel}</span>
-            ) : (
-              <span className="bprog-set">Set budget ›</span>
-            )}
+        {/* MONTHLY SPENDING BUDGET CARD (previous Spending view design) */}
+        <div className="card pad anim-rise d1">
+          <div className="row between">
+            <div>
+              <div className="label-xs">Monthly spending · {monthLabel(selectedMonth, true)}</div>
+              <div className="mcal-total num" style={{ marginTop: 4 }}>{fmt(monthStats.month)}</div>
+            </div>
+            <button type="button" className="rhythm-budget-pill" onClick={() => setBudgets(true)}>
+              <span>{limitTotal > 0 ? `Budget ${fmt(limitTotal)}` : 'Set budget'}</span>
+              <IEdit width={12} />
+            </button>
           </div>
-          {varLimit > 0 ? (
+          {limitTotal > 0 && (
             <>
-              <div className="bprog-nums">
-                <b className={`num ${varRemaining < 0 ? 'neg' : ''}`}>
-                  {fmt(Math.abs(varRemaining))} <small>{varRemaining < 0 ? 'over' : 'left'}</small>
-                </b>
-                <span className="num">{Math.round(varSpentPct)}% used · Day {dom}/{dim}</span>
+              <div className="bar thick" style={{ marginTop: 12 }}>
+                <div
+                  style={{
+                    width: `${Math.min(100, (monthStats.month / limitTotal) * 100)}%`,
+                    background: budgetColor((monthStats.month / limitTotal) * 100),
+                  }}
+                />
               </div>
-              <div className="mcal2-pace-track">
-                <div className="mcal2-pace-fill" style={{ width: `${varSpentPct}%` }} />
-                <span className="mcal2-pace-mark" style={{ left: `${pacePct}%` }} />
+              <div className="foot muted" style={{ marginTop: 8 }}>
+                {remaining >= 0 ? `${fmt(remaining)} left in your budget` : `${fmt(Math.abs(remaining))} over your budget`}
               </div>
             </>
-          ) : (
-            <div className="bprog-empty">Tap to set a monthly budget and track your daily pace.</div>
           )}
-        </button>
+        </div>
 
         {/* CLEAN GROUPED UTILITY BAR: TO-DO + MCC SCAN */}
         <div className="util-bar anim-rise d1">
@@ -312,10 +296,6 @@ export function Home() {
         open={spendingOpen}
         onClose={() => setSpendingOpen(false)}
         selectedMonth={selectedMonth}
-        onEditBudgets={() => {
-          setSpendingOpen(false);
-          setBudgets(true);
-        }}
       />
       <CardDuesViewSheet open={duesOpen} onClose={() => setDuesOpen(false)} />
     </div>

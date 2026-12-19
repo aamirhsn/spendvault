@@ -1952,11 +1952,22 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 }
 .msplit-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
 }
+.msplit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--tint);
+  white-space: nowrap;
+}
+.msplit-link svg { display: block; flex: none; }
 .msplit-head h3 {
   margin: 0;
   font-family: var(--display);
@@ -2973,12 +2984,42 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   background: color-mix(in srgb, var(--red) 12%, transparent);
 }
 
-/* Pill-shaped Metadata Controls */
+/* Plain Calendar Header & Selected-Date Chip */
+.mcal2-plain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 24px;
+  margin-bottom: 10px;
+}
+.mcal2-plain-month {
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--label);
+}
+.mcal2-sel-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--fill) 78%, transparent);
+}
+.mcal2-sel-chip b { color: var(--label); font-weight: 750; }
+
+/* Pill-shaped Metadata Controls inside Hero */
 .sf-pills {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
+  margin-top: 4px;
+  width: 100%;
 }
 .sf-pill {
   display: inline-flex;
