@@ -6,7 +6,6 @@ import { Logo, findBrand, hasLogo } from '../lib/logos';
 import { IBack, IChevron } from './Icons';
 import { CategoryIllustration } from './ReceiptSheet';
 import { TxnRow } from './TxnRow';
-import { UtilMatrix } from './UtilMatrix';
 import { Empty, Sheet } from './ui';
 
 const addDaysISO = (iso: string, delta: number) => {
@@ -184,37 +183,76 @@ export function SpendingViewSheet({
   );
 }
 
+function cycleStartISO(statementDay?: number) {
+  const now = new Date();
+  if (!statementDay) return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const clamp = (y: number, m: number) => Math.min(statementDay, new Date(y, m + 1, 0).getDate());
+  let d = new Date(now.getFullYear(), now.getMonth(), clamp(now.getFullYear(), now.getMonth()));
+  if (d > now) d = new Date(now.getFullYear(), now.getMonth() - 1, clamp(now.getFullYear(), now.getMonth() - 1));
+  d.setDate(d.getDate() + 1);
+  return todayISO(d);
+}
+
+const fmtShortDate = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const utilTone = (pct: number) => (pct >= 50 ? 'bad' : pct >= 30 ? 'warn' : 'good');
+
 export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data } = useStore();
   const nav = useNav();
-  const { cards, transactions: txns, settings, merchants, logos } = data;
+  const { cards, transactions: txns, settings, logos } = data;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, settings.currency, { hide, decimals: false });
+  const fmtC = (n: number) => money(n, settings.currency, { hide, compact: true });
   const curMonth = monthKey(todayISO());
 
   const credit = useMemo(() => cards.filter((c) => c.kind === 'credit'), [cards]);
   const cardModels = useMemo(
     () =>
-      credit
-        .map((c) => {
-          const due = c.dueDay ? nextDayOfMonth(c.dueDay) : null;
-          const days = due ? daysUntil(due) : null;
-          const over = c.overdue ?? 0;
-          const owed = (c.totalDue ?? 0) + over;
-          const monthSpends = txns.filter((t) => t.payment.type === 'card' && t.payment.cardId === c.id && monthKey(t.date) === curMonth);
-          const monthTotal = monthSpends.reduce((a, t) => a + t.amount, 0);
-          const shortName = (c.name || c.bank).split(/\s+/)[0].slice(0, 7);
-          return { c, due, days, owed, over, monthSpends, monthTotal, shortName };
-        })
-        .filter((m) => m.monthTotal > 0),
+      credit.map((c) => {
+        const due = c.dueDay ? nextDayOfMonth(c.dueDay) : null;
+        const stmt = c.statementDay ? nextDayOfMonth(c.statementDay) : null;
+        const days = due ? daysUntil(due) : null;
+        const over = c.overdue ?? 0;
+        const owed = (c.totalDue ?? 0) + over;
+        const cycleFrom = cycleStartISO(c.statementDay);
+        const paidThisCycle = !!c.lastPaid && c.lastPaid >= cycleFrom;
+        const cycleSpends = txns
+          .filter((t) => t.payment.type === 'card' && t.payment.cardId === c.id && t.date >= cycleFrom)
+          .reduce((a, t) => a + Math.max(0, t.amount - t.giftCards.reduce((s, g) => s + g.amount, 0)), 0);
+        const used = (paidThisCycle ? 0 : owed) + cycleSpends;
+        const limit = c.creditLimit ?? 0;
+        const utilPct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+        const monthTotal = txns
+          .filter((t) => t.payment.type === 'card' && t.payment.cardId === c.id && monthKey(t.date) === curMonth)
+          .reduce((a, t) => a + t.amount, 0);
+        const shortName = (c.name || c.bank).split(/\s+/)[0].slice(0, 8);
+        return { c, due, stmt, days, owed, over, used, limit, utilPct, monthTotal, shortName };
+      }),
     [credit, txns, curMonth],
   );
 
+  const anyDues = cardModels.some((m) => m.owed > 0);
+  const [mode, setMode] = useState<'dues' | 'spends'>(anyDues ? 'dues' : 'spends');
   const [selectedId, setSelectedId] = useState<string>('');
   const activeCard = cardModels.find((m) => m.c.id === selectedId) ?? cardModels[0];
 
-  const anyDues = cardModels.some((m) => m.owed > 0);
-  const maxBarVal = Math.max(...cardModels.map((m) => (anyDues ? m.owed : m.monthTotal)), 1);
+  const valOf = (m: (typeof cardModels)[number]) => (mode === 'dues' ? m.owed : m.monthTotal);
+  const maxBarVal = Math.max(...cardModels.map(valOf), 1);
+
+  const utilModels = useMemo(
+    () =>
+      cardModels
+        .filter((m) => m.limit > 0)
+        .sort((a, b) => {
+          const ua = a.over > 0 ? -1 : a.owed > 0 && a.days != null ? a.days : 999;
+          const ub = b.over > 0 ? -1 : b.owed > 0 && b.days != null ? b.days : 999;
+          return ua - ub || b.utilPct - a.utilPct;
+        }),
+    [cardModels],
+  );
+  const totUsed = utilModels.reduce((a, m) => a + m.used, 0);
+  const totLim = utilModels.reduce((a, m) => a + m.limit, 0);
+  const overallPct = totLim > 0 ? Math.min(100, Math.round((totUsed / totLim) * 100)) : 0;
 
   const openCards = () => {
     onClose();
@@ -245,6 +283,7 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
       <div className="stack-lg">
         {activeCard ? (
           <>
+            {/* SECTION 1: COMPACT PEACH CARD RHYTHM (NO TRANSACTION LIST) */}
             <div className="rhythm-card rhythm-peach">
               <div className="rhythm-head">
                 <div>
@@ -252,14 +291,15 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
                   <div className="rhythm-day">
                     {activeCard.c.name || activeCard.c.bank} · ••{activeCard.c.last4}
                   </div>
-                  <div className="rhythm-amt num">{fmt(activeCard.owed)}</div>
+                  <div className="rhythm-amt num">{fmt(valOf(activeCard))}</div>
                   <div className="rhythm-sub">
-                    {activeCard.over > 0
-                      ? `${fmt(activeCard.over)} overdue`
-                      : activeCard.owed > 0 && activeCard.due
-                        ? `Due ${activeCard.due.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} (${activeCard.days === 0 ? 'today' : activeCard.days === 1 ? 'tomorrow' : `in ${activeCard.days}d`})`
-                        : 'No dues'}
-                    {` · ${fmt(activeCard.monthTotal)} spent this month`}
+                    {mode === 'dues'
+                      ? activeCard.over > 0
+                        ? `${fmt(activeCard.over)} overdue`
+                        : activeCard.owed > 0 && activeCard.due
+                          ? `Due ${fmtShortDate(activeCard.due)} (${activeCard.days === 0 ? 'today' : activeCard.days === 1 ? 'tomorrow' : `in ${activeCard.days}d`})`
+                          : 'No pending dues'
+                      : `${monthLabel(curMonth, true)} spend · ${activeCard.owed > 0 ? `${fmt(activeCard.owed)} due` : 'settled'}`}
                   </div>
                 </div>
 
@@ -272,11 +312,11 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
                 className="rhythm-bars"
                 style={{ gridTemplateColumns: `repeat(${Math.max(1, cardModels.length)}, minmax(0, 1fr))` }}
                 role="radiogroup"
-                aria-label="Credit card dues rhythm"
+                aria-label="Credit card rhythm"
               >
                 {cardModels.map((m) => {
                   const on = m.c.id === activeCard.c.id;
-                  const val = anyDues ? m.owed : m.monthTotal;
+                  const val = valOf(m);
                   const hPct = val > 0 ? Math.max(18, Math.round((val / maxBarVal) * 100)) : 8;
                   return (
                     <button
@@ -296,69 +336,98 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
                   );
                 })}
               </div>
+
+              <div className="rhythm-mode-foot">
+                <div className="rhythm-mode-pills" role="tablist" aria-label="Rhythm metric">
+                  <button type="button" role="tab" aria-selected={mode === 'dues'} className={mode === 'dues' ? 'on' : ''} onClick={() => setMode('dues')}>
+                    Dues
+                  </button>
+                  <button type="button" role="tab" aria-selected={mode === 'spends'} className={mode === 'spends' ? 'on' : ''} onClick={() => setMode('spends')}>
+                    Spends
+                  </button>
+                </div>
+                <span className="rhythm-count">{cardModels.length} card{cardModels.length === 1 ? '' : 's'}</span>
+              </div>
             </div>
 
-            <section>
-              <div className="section-label">
-                <span>
-                  {activeCard.c.name || activeCard.c.bank} · {monthLabel(curMonth, true)} spends
-                </span>
-                <span className="muted num" style={{ textTransform: 'none', letterSpacing: 0 }}>
-                  {activeCard.monthSpends.length} {activeCard.monthSpends.length === 1 ? 'spend' : 'spends'} · {fmt(activeCard.monthTotal)}
-                </span>
-              </div>
-              {activeCard.monthSpends.length > 0 ? (
-                <div className="group">
-                  {activeCard.monthSpends.map((t) => (
-                    <TxnRow
-                      key={t.id}
-                      t={t}
-                      cards={cards}
-                      merchants={merchants}
-                      settings={settings}
-                      showDate
-                      highlighted={nav.highlightedTxnId === t.id}
-                      onClick={() => nav.openReceipt(t)}
-                    />
-                  ))}
+            {/* SECTION 2: DOT-BAR SCALE UTILISATION WITH DUE DATE INDICATORS */}
+            {utilModels.length > 0 ? (
+              <div className="util-bento">
+                <div className="util-bento-head">
+                  <div>
+                    <span className="label-xs">Card utilisation</span>
+                    <div className="util-bento-amt num">{overallPct}%</div>
+                    <div className="util-bento-sub num">{fmtC(totUsed)} of {fmtC(totLim)} limit</div>
+                  </div>
+                  <span className={`util-bento-badge ${utilTone(overallPct)}`}>
+                    {overallPct >= 50 ? 'High' : overallPct >= 30 ? 'Over 30%' : 'Healthy'}
+                  </span>
                 </div>
-              ) : (
-                <div className="card pad foot muted center">
-                  No spends on {activeCard.c.name || activeCard.c.bank} in {monthLabel(curMonth)}.
-                </div>
-              )}
-            </section>
 
-            <section>
-              <div className="section-label">
-                Card utilisation
-                <button type="button" className="link" onClick={openCards}>
-                  Manage <IChevron width={13} />
-                </button>
+                <div className="util-dot-list">
+                  {utilModels.map((m) => {
+                    const tone = utilTone(m.utilPct);
+                    const filled = m.used > 0 ? Math.max(1, Math.round((m.utilPct / 100) * 12)) : 0;
+                    const isOver = m.over > 0;
+                    const isHot = isOver || (m.owed > 0 && m.days != null && m.days <= 3);
+                    const isSoon = !isHot && m.owed > 0 && m.days != null && m.days <= 7;
+                    const dueLabel = isOver
+                      ? 'Overdue'
+                      : m.due
+                        ? m.owed > 0 && m.days != null && m.days <= 7
+                          ? m.days === 0
+                            ? 'Due today'
+                            : `Due in ${m.days}d`
+                          : `Due ${fmtShortDate(m.due)}`
+                        : '';
+                    const on = m.c.id === activeCard.c.id;
+
+                    return (
+                      <button
+                        key={m.c.id}
+                        type="button"
+                        className={`util-dot-row${on ? ' on' : ''}${isHot ? ' hot' : isSoon ? ' soon' : ''}`}
+                        onClick={() => setSelectedId(m.c.id)}
+                      >
+                        <div className="util-dot-top">
+                          <div className="util-dot-meta">
+                            <div className="util-dot-name ellipsis">
+                              {m.c.bank} {m.c.name}
+                            </div>
+                            <div className="util-dot-dates">
+                              {m.stmt && <span>Stmt {fmtShortDate(m.stmt)}</span>}
+                              {m.stmt && dueLabel && <span className="util-sep-dot">·</span>}
+                              {dueLabel && (
+                                <span className={`util-due-tag${isHot ? ' hot' : isSoon ? ' soon' : ''}`}>
+                                  {dueLabel}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className={`util-dot-pct num ${tone}`}>{m.utilPct}%</span>
+                        </div>
+
+                        <div className="util-dot-bar" aria-label={`${m.utilPct}% of limit used`}>
+                          {Array.from({ length: 12 }, (_, i) => (
+                            <i key={i} className={i < filled ? `on ${tone}` : undefined} />
+                          ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <UtilMatrix cards={cards} txns={txns} fmt={fmt} onOpen={openCards} />
-            </section>
-          </>
-        ) : credit.length > 0 ? (
-          <>
-            <div className="card pad foot muted center">
-              No credit card spends logged in {monthLabel(curMonth)}.
-            </div>
-            <section>
-              <div className="section-label">
-                Card utilisation
-                <button type="button" className="link" onClick={openCards}>
-                  Manage <IChevron width={13} />
-                </button>
+            ) : (
+              <div className="card pad foot muted center">
+                Add credit limits and due dates in Cards to track utilisation here.
               </div>
-              <UtilMatrix cards={cards} txns={txns} fmt={fmt} onOpen={openCards} />
-            </section>
+            )}
           </>
         ) : (
           <Empty
             icon="💳"
             title="No credit cards yet"
-            text="Add your credit cards to monitor due dates, card rhythm, and daily utilisation."
+            text="Add your credit cards to monitor due dates, card rhythm, and utilisation."
             action={
               <button
                 type="button"
