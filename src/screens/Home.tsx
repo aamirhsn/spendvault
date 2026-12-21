@@ -5,6 +5,7 @@ import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, toda
 import { Bars, type Point } from '../components/Charts';
 import { BudgetsSheet, budgetColor, fixedCats } from '../components/Budgets';
 import { CategoryBudgetsCard } from '../components/CategoryBudgetsCard';
+import { SavingsGoalsCard } from '../components/SavingsGoals';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
 import { MonthCal } from '../components/MonthCal';
 import { NotificationsSheet } from '../components/NotificationsSheet';
@@ -297,6 +298,9 @@ export function Home() {
 
         {/* CATEGORY BUDGETS (Monthly Split design — tap to open slider editor) */}
         <CategoryBudgetsCard selectedMonth={selectedMonth} />
+
+        {/* SAVING GOALS */}
+        <SavingsGoalsCard />
 
         {/* 6-MONTH SPENDING GRAPH */}
         <section className="anim-rise d3">

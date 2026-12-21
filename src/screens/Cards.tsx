@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNav } from '../lib/nav';
 import { useStore } from '../lib/store';
 import type { CardKind, CardNetwork, PaymentCard, Transaction } from '../lib/types';
@@ -163,16 +163,16 @@ function cycleSpend(c: PaymentCard, txns: Transaction[]) {
 }
 
 export function Cards() {
-  const { data, vault, requestUnlock } = useStore();
+  const { data, vault, requestUnlock, updateSettings } = useStore();
   const nav = useNav();
   const { cards, settings, transactions } = data;
   const [kind, setKind] = useState<'all' | CardKind>('all');
+  const [expanded, setExpanded] = useState(true);
   const [form, setForm] = useState<{ open: boolean; edit?: PaymentCard }>({ open: false });
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [migrated, setMigrated] = useState(() => {
     try { return localStorage.getItem('sv-cards-migrated') === '1'; } catch { return false; }
   });
-  const [pendingAction, setPendingAction] = useState<{ id: string; type: 'copy' | 'show' } | null>(null);
+  const [pendingCopyId, setPendingCopyId] = useState<string | null>(null);
   const needsLegacyRestore = vault === 'locked' && !migrated && cards.some((c) => !c.number || (!c.expiry && !c.cvv));
 
   const restoreLegacy = async () => {
@@ -194,17 +194,12 @@ export function Cards() {
     if (nav.intent === 'card') { nav.clearIntent(); openForm(); }
   }, [nav]);
   useEffect(() => {
-    if (!pendingAction || vault !== 'unlocked') return;
+    if (!pendingCopyId || vault !== 'unlocked') return;
     setMigrated(true);
-    const target = cards.find((x) => x.id === pendingAction.id);
-    if (!target) { setPendingAction(null); return; }
-    if (pendingAction.type === 'copy') {
-      if (target.number) copyText(digits(target.number), 'Card number copied');
-    } else if (target.expiry || target.cvv) {
-      setRevealed((r) => ({ ...r, [target.id]: true }));
-    }
-    setPendingAction(null);
-  }, [pendingAction, vault, cards]);
+    const target = cards.find((x) => x.id === pendingCopyId);
+    if (target?.number) copyText(digits(target.number), 'Card number copied');
+    setPendingCopyId(null);
+  }, [pendingCopyId, vault, cards]);
 
   const [detail, setDetail] = useState<string | null>(null);
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts, decimals: false });
@@ -212,10 +207,6 @@ export function Cards() {
   const list = cards.filter((c) => kind === 'all' || c.kind === kind);
   const credit = cards.filter((c) => c.kind === 'credit');
   const outstanding = credit.reduce((a, c) => a + (c.totalDue ?? 0) + (c.overdue ?? 0), 0);
-  const overdue = credit.reduce((a, c) => a + (c.overdue ?? 0), 0);
-  const limit = credit.reduce((a, c) => a + (c.creditLimit ?? 0), 0);
-  const cycle = useMemo(() => credit.reduce((a, c) => a + cycleSpend(c, transactions), 0), [credit, transactions]);
-  const util = limit > 0 ? ((outstanding + cycle) / limit) * 100 : 0;
   const current = detail ? cards.find((c) => c.id === detail) : undefined;
 
   const copyNumber = async (c: PaymentCard) => {
@@ -224,30 +215,12 @@ export function Cards() {
       return;
     }
     if (vault === 'locked' && !migrated) {
-      setPendingAction({ id: c.id, type: 'copy' });
+      setPendingCopyId(c.id);
       const ok = await requestUnlock('Unlock once to restore saved card number');
-      if (!ok) setPendingAction(null);
+      if (!ok) setPendingCopyId(null);
       return;
     }
     toast('No full card number stored', { kind: 'info' });
-  };
-
-  const toggleMeta = async (c: PaymentCard) => {
-    if (revealed[c.id]) {
-      setRevealed((r) => ({ ...r, [c.id]: false }));
-      return;
-    }
-    if (!c.expiry && !c.cvv) {
-      if (vault === 'locked' && !migrated) {
-        setPendingAction({ id: c.id, type: 'show' });
-        const ok = await requestUnlock('Unlock once to restore saved expiry & CVV');
-        if (!ok) setPendingAction(null);
-        return;
-      }
-      toast('No expiry or CVV saved', { kind: 'info' });
-      return;
-    }
-    setRevealed((r) => ({ ...r, [c.id]: true }));
   };
 
   return (
@@ -268,25 +241,6 @@ export function Cards() {
             <span className="card-restore-cta">Restore</span>
           </button>
         )}
-        {credit.length > 0 && (
-          <div className="sv-hero-card sv-hero-indigo anim-rise d1">
-            <div className="row between">
-              <span className="label-xs">Total outstanding</span>
-              {overdue > 0 && <span className="pill bad">{fmt(overdue)} overdue</span>}
-            </div>
-            <div className="sv-hero-amt num" style={{ marginTop: 6 }}>{fmt(outstanding)}</div>
-            <div className="sv-hero-sub" style={{ marginBottom: 14 }}>{fmt(cycle)} unbilled · {fmt(limit)} total limit</div>
-            {limit > 0 && (
-              <>
-                <div className="bento-util-bar" style={{ height: 7 }}>
-                  <div style={{ width: `${Math.min(100, util)}%` }} />
-                </div>
-                <div className="sv-hero-sub" style={{ marginTop: 7 }}>{util.toFixed(0)}% credit utilisation</div>
-              </>
-            )}
-          </div>
-        )}
-
         {cards.length > 0 && (
           <div className="anim-rise d2">
             <Segmented full value={kind} onChange={setKind} options={[{ value: 'all', label: 'All' }, { value: 'credit', label: 'Credit' }, { value: 'debit', label: 'Debit' }]} />
@@ -297,68 +251,90 @@ export function Cards() {
           {list.length === 0 ? (
             <Empty icon="💳" title="No cards yet" text="Add your credit and debit cards to track dues and choose them when logging spends." action={<button className="btn primary" onClick={() => openForm()}>Add card</button>} />
           ) : (
-            <div className="wallet">
-            {list.map((c) => {
-              const due = c.kind === 'credit' && c.dueDay ? nextDayOfMonth(c.dueDay) : null;
-              const days = due ? daysUntil(due) : null;
-              const owed = c.totalDue ?? 0;
-              const over = c.overdue ?? 0;
-              const showMeta = !!revealed[c.id];
-              return (
-                <div key={c.id} className="card card-tile" style={{ padding: 10 }}>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    className="card-tap"
-                    onClick={() => setDetail(c.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetail(c.id); }
-                    }}
-                    aria-label={`${c.bank} ${c.name} ending ${c.last4}`}
-                  >
-                    <CardVisual c={c} revealMeta={showMeta} />
-                  </div>
-
-                  <div className="card-quick-actions">
-                    <button type="button" className="card-act-btn" onClick={() => copyNumber(c)}>
-                      <ICopy width={15} />
-                      <span>Copy card number</span>
-                    </button>
-                    <button type="button" className={`card-act-btn ${showMeta ? 'on' : ''}`} onClick={() => toggleMeta(c)} aria-pressed={showMeta}>
-                      {showMeta ? <IEyeOff width={15} /> : <IEye width={15} />}
-                      <span>{showMeta ? 'Hide' : 'Show'}</span>
-                    </button>
-                  </div>
-
-                  <div
-                    className="card-tap"
-                    onClick={() => setDetail(c.id)}
-                  >
-                  {c.kind === 'credit' ? (
-                    <div className="due-strip">
-                      <div>
-                        <label>Due date</label>
-                        <b>{due ? due.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '—'}</b>
-                        {due && owed + over > 0 ? <span className={days! <= 3 ? 'bad' : days! <= 7 ? 'warn' : ''}>{days === 0 ? 'Today' : `in ${days} days`}</span> : <span>{owed + over > 0 ? 'Set due day' : 'Nothing due'}</span>}
-                      </div>
-                      <div>
-                        <label>Amount due</label>
-                        <b className="num">{fmt(owed)}</b>
-                        <span>{c.minDue ? `Min ${fmt(c.minDue)}` : c.creditLimit ? `of ${fmt(c.creditLimit)} limit` : ' '}</span>
-                      </div>
-                      <div>
-                        <label>Overdue</label>
-                        <b className={`num ${over > 0 ? 'neg' : ''}`}>{over > 0 ? fmt(over) : 'None'}</b>
-                        <span>{over > 0 ? <span className="tag bad">Pay now</span> : <span className="tag good">On track</span>}</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="row between foot muted" style={{ padding: '10px 6px 2px' }}><span>{c.name || c.bank} · Debit</span><span>••{c.last4}</span></div>
-                  )}
+            <div className="wp-card">
+              <div className="wp-head">
+                <div>
+                  <span className="wp-lbl">{kind === 'debit' ? 'Debit cards' : 'Total outstanding'}</span>
+                  <div className="wp-amt num">
+                    {kind === 'debit' ? `${list.length} card${list.length === 1 ? '' : 's'}` : fmt(outstanding)}
                   </div>
                 </div>
-              );
-            })}
+                <button
+                  type="button"
+                  className="wp-hide-btn"
+                  onClick={() => updateSettings({ hideAmounts: !settings.hideAmounts })}
+                >
+                  {settings.hideAmounts ? <IEye width={15} /> : <IEyeOff width={15} />}
+                  <span>{settings.hideAmounts ? 'Show amount' : 'Hide amount'}</span>
+                </button>
+              </div>
+
+              {/* Quilted Leather Wallet Pouch */}
+              <div className={`wp-pouch ${expanded ? 'open' : 'shut'}`}>
+                <div className="wp-cards">
+                  {list.map((c, idx) => {
+                    const f = finishFor(cardFinishKey(c));
+                    const owed = (c.totalDue ?? 0) + (c.overdue ?? 0);
+                    const over = c.overdue ?? 0;
+                    const rightText =
+                      c.kind === 'credit'
+                        ? owed > 0
+                          ? fmt(owed)
+                          : `••${c.last4}`
+                        : `••${c.last4}`;
+                    const step = expanded ? 56 : 36;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={`wp-slip ${over > 0 ? 'over' : ''}`}
+                        style={{
+                          background: c.art ? `url(${c.art}) center/cover` : f.bg,
+                          color: c.art ? '#fff' : f.ink,
+                          marginTop: idx === 0 ? 0 : -(110 - step),
+                          zIndex: idx + 1,
+                        }}
+                        onClick={() => setDetail(c.id)}
+                        aria-label={`Open ${c.bank} ${c.name} ending ${c.last4}`}
+                      >
+                        <span className="wp-slip-top">
+                          <span className="wp-slip-name ellipsis">
+                            {c.name || c.bank}
+                            <small> {c.bank && c.name ? `· ${c.bank}` : `· ${c.kind === 'credit' ? 'Credit' : 'Debit'}`}</small>
+                          </span>
+                          <span className="wp-slip-amt num">{rightText}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="wp-pocket" aria-hidden="true">
+                  <div className="wp-pocket-rim" />
+                </div>
+              </div>
+
+              {list.length > 1 && (
+                <button
+                  type="button"
+                  className="wp-toggle"
+                  onClick={() => setExpanded((e) => !e)}
+                >
+                  <span>{expanded ? 'Collapse cards' : 'Expand cards'}</span>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ transform: expanded ? 'rotate(0deg)' : 'rotate(180deg)', transition: 'transform 0.25s ease' }}
+                  >
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { GiftCard, Merchant, PaymentCard, Settings, SmsRule, Todo, Transaction, VaultData } from './types';
+import type { GiftCard, Merchant, PaymentCard, SavingEntry, SavingGoal, Settings, SmsRule, Todo, Transaction, VaultData } from './types';
 import { emptyVault } from './types';
 import * as V from './vault';
 import { last4, round2, uid } from './format';
@@ -50,6 +50,10 @@ interface Store {
   toggleTodo(id: string): Promise<void>;
   deleteTodo(id: string): Promise<void>;
   clearDoneTodos(): Promise<void>;
+  saveGoal(g: Omit<SavingGoal, 'id' | 'createdAt' | 'updatedAt' | 'entries'> & { id?: string; entries?: SavingEntry[] }): Promise<void>;
+  deleteGoal(id: string): Promise<void>;
+  addGoalEntry(goalId: string, amount: number, month?: string): Promise<void>;
+  deleteGoalEntry(goalId: string, entryId: string): Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -331,6 +335,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         commit((d) => ({ ...d, todos: (d.todos ?? []).map((t) => (t.id === id ? { ...t, done: !t.done, doneAt: t.done ? undefined : Date.now(), updatedAt: Date.now() } : t)) })),
       deleteTodo: (id) => commit((d) => ({ ...d, todos: (d.todos ?? []).filter((t) => t.id !== id) })),
       clearDoneTodos: () => commit((d) => ({ ...d, todos: (d.todos ?? []).filter((t) => !t.done) })),
+      saveGoal: (g) =>
+        commit((d) => {
+          const list = d.goals ?? [];
+          const existing = g.id ? list.find((x) => x.id === g.id) : undefined;
+          return {
+            ...d,
+            goals: upsert(list, { ...g, entries: g.entries ?? existing?.entries ?? [] } as Partial<SavingGoal>),
+          };
+        }),
+      deleteGoal: (id) => commit((d) => ({ ...d, goals: (d.goals ?? []).filter((x) => x.id !== id) })),
+      addGoalEntry: (goalId, amount, month) =>
+        commit((d) => {
+          const now = Date.now();
+          const today = new Date().toISOString().slice(0, 10);
+          const entry: SavingEntry = { id: uid(), amount: round2(amount), month: month || today.slice(0, 7), date: today };
+          return {
+            ...d,
+            goals: (d.goals ?? []).map((x) => (x.id === goalId ? { ...x, entries: [entry, ...x.entries], updatedAt: now } : x)),
+          };
+        }),
+      deleteGoalEntry: (goalId, entryId) =>
+        commit((d) => ({
+          ...d,
+          goals: (d.goals ?? []).map((x) =>
+            x.id === goalId ? { ...x, entries: x.entries.filter((e) => e.id !== entryId), updatedAt: Date.now() } : x,
+          ),
+        })),
     }),
     [status, vault, data, meta, unlockRequest, requestUnlock, opened, lock, commit, flush],
   );

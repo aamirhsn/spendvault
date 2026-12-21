@@ -167,15 +167,17 @@ export function SpendingViewSheet({
               All spends <IChevron width={13} />
             </button>
           </div>
-          {activeDay.list.length > 0 ? (
-            <div className="group">
-              {activeDay.list.map((t) => (
-                <TxnRow key={t.id} t={t} cards={cards} merchants={merchants} settings={settings} onClick={() => nav.openReceipt(t)} />
-              ))}
-            </div>
-          ) : (
-            <div className="card pad foot muted center">No purchases logged on this day.</div>
-          )}
+          <div className="spending-txns-box">
+            {activeDay.list.length > 0 ? (
+              <div className="group">
+                {activeDay.list.map((t) => (
+                  <TxnRow key={t.id} t={t} cards={cards} merchants={merchants} settings={settings} onClick={() => nav.openReceipt(t)} />
+                ))}
+              </div>
+            ) : (
+              <div className="spending-empty foot muted center">No purchases logged on this day.</div>
+            )}
+          </div>
         </section>
 
       </div>
@@ -194,7 +196,6 @@ function cycleStartISO(statementDay?: number) {
 }
 
 const fmtShortDate = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-const utilTone = (pct: number) => (pct >= 50 ? 'bad' : pct >= 30 ? 'warn' : 'good');
 
 export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data } = useStore();
@@ -350,74 +351,125 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
               </div>
             </div>
 
-            {/* SECTION 2: DOT-BAR SCALE UTILISATION WITH DUE DATE INDICATORS */}
-            {utilModels.length > 0 ? (
-              <div className="util-bento">
-                <div className="util-bento-head">
-                  <div>
-                    <span className="label-xs">Card utilisation</span>
-                    <div className="util-bento-amt num">{overallPct}%</div>
-                    <div className="util-bento-sub num">{fmtC(totUsed)} of {fmtC(totLim)} limit</div>
+            {/* SECTION 2: SPRINT REVIEW STYLE CARD UTILISATION */}
+            {utilModels.length > 0 ? (() => {
+              const R = 30;
+              const C = 2 * Math.PI * R;
+              const dash = `${((Math.min(100, overallPct) / 100) * C).toFixed(1)} ${C.toFixed(1)}`;
+              const urgentCards = utilModels.filter((m) => m.over > 0 || (m.owed > 0 && m.days != null && m.days <= 14) || m.utilPct >= 30);
+              const healthyCards = utilModels.filter((m) => !urgentCards.includes(m));
+              const DOTS = 8;
+
+              return (
+                <div className="sr-wrap">
+                  <div className="sr-head-eyebrow">
+                    <span>Card utilisation</span>
                   </div>
-                  <span className={`util-bento-badge ${utilTone(overallPct)}`}>
-                    {overallPct >= 50 ? 'High' : overallPct >= 30 ? 'Over 30%' : 'Healthy'}
-                  </span>
+
+                  {/* Lime-Green Hero Card with Donut Ring */}
+                  <div className="sr-hero">
+                    <div className="sr-hero-l">
+                      <div className="sr-eyebrow">{monthLabel(curMonth, true).toUpperCase()} · {utilModels.length} CARD{utilModels.length === 1 ? '' : 'S'}</div>
+                      <div className="sr-title num">{fmtC(totUsed)} of {fmtC(totLim)}</div>
+                      <div className="sr-sub num">{fmtC(Math.max(0, totLim - totUsed))} available limit</div>
+                    </div>
+                    <div className="sr-ring" aria-label={`${overallPct}% overall utilisation`}>
+                      <svg viewBox="0 0 74 74">
+                        <circle cx="37" cy="37" r={R} fill="none" className="sr-ring-bg" strokeWidth="8.5" />
+                        <circle
+                          cx="37"
+                          cy="37"
+                          r={R}
+                          fill="none"
+                          className="sr-ring-fg"
+                          strokeWidth="8.5"
+                          strokeLinecap="round"
+                          strokeDasharray={dash}
+                        />
+                      </svg>
+                      <b className="num">{overallPct}%</b>
+                    </div>
+                  </div>
+
+                  {/* Per-Card Dot-Matrix History Card */}
+                  <div className="sr-sec-lbl">
+                    <b>Per card</b>
+                    <span>Used / limit</span>
+                  </div>
+                  <div className="sr-card">
+                    {utilModels.map((m) => {
+                      const on = m.c.id === activeCard.c.id;
+                      const filled = m.used > 0 ? Math.max(1, Math.round((m.utilPct / 100) * DOTS)) : 0;
+                      return (
+                        <button
+                          key={m.c.id}
+                          type="button"
+                          className={`sr-row ${on ? 'on' : ''}`}
+                          onClick={() => setSelectedId(m.c.id)}
+                        >
+                          <span className="sr-row-name ellipsis">{m.shortName}</span>
+                          <span className="sr-dots" aria-hidden="true">
+                            {Array.from({ length: DOTS }, (_, i) => (
+                              <i key={i} className={i < filled ? 'fill' : 'open'} />
+                            ))}
+                          </span>
+                          <span className="sr-ratio num">{m.utilPct}%</span>
+                        </button>
+                      );
+                    })}
+                    <div className="sr-legend">
+                      <span><i className="fill" />Used</span>
+                      <span><i className="open" />Available</span>
+                    </div>
+                  </div>
+
+                  {/* Attention / Upcoming Bills List */}
+                  {urgentCards.length > 0 && (
+                    <>
+                      <div className="sr-sec-lbl">
+                        <b>Needs attention</b>
+                        <span>{urgentCards.length} card{urgentCards.length === 1 ? '' : 's'}</span>
+                      </div>
+                      <div className="sr-list">
+                        {urgentCards.map((m) => {
+                          const isOver = m.over > 0;
+                          const tag = isOver
+                            ? 'Overdue'
+                            : m.owed > 0 && m.due && m.days != null
+                              ? m.days === 0 ? 'Due today' : `Due ${fmtShortDate(m.due)}`
+                              : m.stmt
+                                ? `Stmt ${fmtShortDate(m.stmt)}`
+                                : `${m.utilPct}% used`;
+                          return (
+                            <button
+                              key={m.c.id}
+                              type="button"
+                              className="sr-item"
+                              onClick={() => setSelectedId(m.c.id)}
+                            >
+                              <span className={`sr-item-ic ${isOver || (m.owed > 0 && m.days != null && m.days <= 3) ? 'bad' : ''}`} aria-hidden="true">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                                  <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                                </svg>
+                              </span>
+                              <span className="sr-item-t ellipsis">{m.c.bank} {m.c.name}</span>
+                              <span className={`sr-item-r num ${isOver ? 'bad' : ''}`}>{tag}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+
+                  {healthyCards.length > 0 && (
+                    <button type="button" className="sr-summary-row" onClick={openCards}>
+                      <b>Healthy cards</b>
+                      <span>{healthyCards.length} card{healthyCards.length === 1 ? '' : 's'} <IChevron width={13} height={13} /></span>
+                    </button>
+                  )}
                 </div>
-
-                <div className="util-dot-list">
-                  {utilModels.map((m) => {
-                    const tone = utilTone(m.utilPct);
-                    const filled = m.used > 0 ? Math.max(1, Math.round((m.utilPct / 100) * 12)) : 0;
-                    const isOver = m.over > 0;
-                    const isHot = isOver || (m.owed > 0 && m.days != null && m.days <= 3);
-                    const isSoon = !isHot && m.owed > 0 && m.days != null && m.days <= 7;
-                    const dueLabel = isOver
-                      ? 'Overdue'
-                      : m.due
-                        ? m.owed > 0 && m.days != null && m.days <= 7
-                          ? m.days === 0
-                            ? 'Due today'
-                            : `Due in ${m.days}d`
-                          : `Due ${fmtShortDate(m.due)}`
-                        : '';
-                    const on = m.c.id === activeCard.c.id;
-
-                    return (
-                      <button
-                        key={m.c.id}
-                        type="button"
-                        className={`util-dot-row${on ? ' on' : ''}${isHot ? ' hot' : isSoon ? ' soon' : ''}`}
-                        onClick={() => setSelectedId(m.c.id)}
-                      >
-                        <div className="util-dot-top">
-                          <div className="util-dot-meta">
-                            <div className="util-dot-name ellipsis">
-                              {m.c.bank} {m.c.name}
-                            </div>
-                            <div className="util-dot-dates">
-                              {m.stmt && <span>Stmt {fmtShortDate(m.stmt)}</span>}
-                              {m.stmt && dueLabel && <span className="util-sep-dot">·</span>}
-                              {dueLabel && (
-                                <span className={`util-due-tag${isHot ? ' hot' : isSoon ? ' soon' : ''}`}>
-                                  {dueLabel}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <span className={`util-dot-pct num ${tone}`}>{m.utilPct}%</span>
-                        </div>
-
-                        <div className="util-dot-bar" aria-label={`${m.utilPct}% of limit used`}>
-                          {Array.from({ length: 12 }, (_, i) => (
-                            <i key={i} className={i < filled ? `on ${tone}` : undefined} />
-                          ))}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
+              );
+            })() : (
               <div className="card pad foot muted center">
                 Add credit limits and due dates in Cards to track utilisation here.
               </div>

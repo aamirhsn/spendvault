@@ -115,6 +115,24 @@ export interface Todo {
   doneAt?: number;
 }
 
+export interface SavingEntry {
+  id: ID;
+  amount: number;
+  month: string; // YYYY-MM
+  date: string; // YYYY-MM-DD
+}
+
+export interface SavingGoal {
+  id: ID;
+  name: string;
+  icon: string; // emoji
+  target: number;
+  monthlyTarget?: number;
+  entries: SavingEntry[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface VaultData {
   transactions: Transaction[];
   cards: PaymentCard[];
@@ -126,6 +144,7 @@ export interface VaultData {
   rules: SmsRule[];
   smsSeen: string[]; // hashes of imported messages, to skip duplicates
   todos: Todo[];
+  goals?: SavingGoal[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -148,4 +167,5 @@ export const emptyVault = (): VaultData => ({
   rules: [],
   smsSeen: [],
   todos: [],
+  goals: [],
 });
