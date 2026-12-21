@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
-import { parseSms, toDraft } from '../lib/sms';
+import { isDuplicateTxn, parseSms, toDraft } from '../lib/sms';
+import { buildAlerts, sendBrowserAlertsIfDue } from '../lib/alerts';
 import { money, todayISO } from '../lib/format';
-import { ensureNotificationPermission, isAndroid, isNative, notifySmsImport, readSmsSince, smsPermission, syncTodoNotifications } from '../lib/native';
+import { ensureNotificationPermission, isAndroid, isNative, notifySmsImport, readSmsSince, smsPermission, syncCardAndGiftNotifications, syncTodoNotifications } from '../lib/native';
 import { toast } from './ui';
 
 const FIRST_LOOKBACK = 7 * 86_400_000; // first SMS sync looks at the last week
@@ -33,6 +34,26 @@ export function NativeBridge() {
     return () => clearTimeout(t);
   }, [status, data.todos]);
 
+  // Native card bill & gift card expiry reminders.
+  useEffect(() => {
+    if (!isNative || status !== 'ready') return;
+    const t = setTimeout(() => syncCardAndGiftNotifications(data.cards, data.giftCards), 900);
+    return () => clearTimeout(t);
+  }, [status, data.cards, data.giftCards]);
+
+  // Webapp / PWA browser notifications on open & tab focus.
+  useEffect(() => {
+    if (isNative || status !== 'ready') return;
+    const fire = () => sendBrowserAlertsIfDue(buildAlerts(dataRef.current));
+    const t = setTimeout(fire, 1200);
+    const onVis = () => { if (!document.hidden) fire(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [status, data.cards, data.giftCards, data.todos, data.transactions]);
+
   // Bank SMS → spends, on launch and whenever the app comes back to the foreground.
   useEffect(() => {
     if (!isAndroid || status !== 'ready') return;
@@ -56,7 +77,7 @@ export function NativeBridge() {
             const date = todayISO(new Date(m.date));
             return toDraft({ ...p, date: p.date !== todayISO() || date === todayISO() ? p.date : date }, d.rules ?? [], d.cards);
           })
-          .filter((x): x is NonNullable<typeof x> => !!x && x._parsed.kind === 'debit' && !x._ignored && !seen.has(x._hash));
+          .filter((x): x is NonNullable<typeof x> => !!x && x._parsed.kind === 'debit' && !x._ignored && !seen.has(x._hash) && !isDuplicateTxn(x, d.transactions, d.cards));
         updateSettings({ smsLastSync: newest });
         if (!drafts.length) return;
         if (mode === 'review') {
@@ -96,7 +117,7 @@ export function NativeBridge() {
     import('@capacitor/local-notifications').then(({ LocalNotifications }) =>
       LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
         const kind = (e.notification.extra as { kind?: string } | undefined)?.kind;
-        nav.go(kind === 'sms' ? 'spends' : 'home');
+        nav.go(kind === 'sms' ? 'spends' : kind === 'bill' ? 'cards' : kind === 'gift' ? 'gifts' : 'home');
       }).then((h) => (remove = () => h.remove())),
     );
     return () => remove?.();

@@ -76,8 +76,9 @@ let channelReady = false;
 async function channels() {
   if (channelReady) return;
   const { LocalNotifications } = await import('@capacitor/local-notifications');
-  await LocalNotifications.createChannel({ id: 'todos', name: 'To-do reminders', description: 'Reminders for to-dos on their due date', importance: 4, visibility: 0 });
-  await LocalNotifications.createChannel({ id: 'sms', name: 'Spends from SMS', description: 'Spends added from your bank messages', importance: 3, visibility: 0 });
+    await LocalNotifications.createChannel({ id: 'todos', name: 'To-do reminders', description: 'Reminders for to-dos on their due date', importance: 4, visibility: 0 });
+    await LocalNotifications.createChannel({ id: 'sms', name: 'Spends from SMS', description: 'Spends added from your bank messages', importance: 3, visibility: 0 });
+    await LocalNotifications.createChannel({ id: 'bills', name: 'Bills & gift cards', description: 'Reminders for card due dates and expiring gift cards', importance: 4, visibility: 0 });
   channelReady = true;
 }
 
@@ -149,6 +150,90 @@ export async function notifySmsImport(count: number, total: string) {
     });
   } catch {
     /* ignore */
+  }
+}
+
+/** Schedule 9:00 AM reminders for credit card due dates (2 days before + due day) and gift cards expiring in 3 days. */
+export async function syncCardAndGiftNotifications(
+  cards: { id: string; kind: string; name: string; bank: string; dueDay?: number; totalDue?: number; overdue?: number }[],
+  giftCards: { id: string; brand: string; balance: number; expiry?: string; archived?: boolean }[],
+) {
+  if (!isNative) return;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
+    await channels();
+    const pending = await LocalNotifications.getPending();
+    const ours = pending.notifications.filter((n) => {
+      const k = (n.extra as { kind?: string } | undefined)?.kind;
+      return k === 'bill' || k === 'gift';
+    });
+    if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
+
+    const now = Date.now();
+    const today = new Date();
+    const out: Parameters<typeof LocalNotifications.schedule>[0]['notifications'] = [];
+
+    for (const c of cards) {
+      if (c.kind !== 'credit' || !c.dueDay) continue;
+      const owed = (c.totalDue ?? 0) + (c.overdue ?? 0);
+      if (owed <= 0) continue;
+      const label = c.name || c.bank;
+      let y = today.getFullYear();
+      let m = today.getMonth();
+      const clamp = (yy: number, mm: number) => Math.min(c.dueDay!, new Date(yy, mm + 1, 0).getDate());
+      let dueDate = new Date(y, m, clamp(y, m), 9, 0, 0);
+      if (dueDate.getTime() < now - 86_400_000) {
+        m += 1;
+        if (m > 11) { m = 0; y += 1; }
+        dueDate = new Date(y, m, clamp(y, m), 9, 0, 0);
+      }
+      const twoBefore = dueDate.getTime() - 2 * 86_400_000;
+      if (twoBefore > now) {
+        out.push({
+          id: nid('bill2:' + c.id),
+          channelId: 'bills',
+          title: `${label} due in 2 days`,
+          body: 'Open Fiscus to review your bill and mark it paid.',
+          schedule: { at: new Date(twoBefore), allowWhileIdle: true },
+          extra: { kind: 'bill', id: c.id },
+          smallIcon: 'ic_stat_fiscus',
+        });
+      }
+      if (dueDate.getTime() > now) {
+        out.push({
+          id: nid('bill0:' + c.id),
+          channelId: 'bills',
+          title: `${label} due today`,
+          body: 'Tap to review your credit card bill.',
+          schedule: { at: dueDate, allowWhileIdle: true },
+          extra: { kind: 'bill', id: c.id },
+          smallIcon: 'ic_stat_fiscus',
+        });
+      }
+    }
+
+    for (const g of giftCards) {
+      if (g.archived || g.balance <= 0 || !g.expiry) continue;
+      const [y, m, d] = g.expiry.split('-').map(Number);
+      const exp = new Date(y, m - 1, d, 9, 0, 0).getTime();
+      const threeBefore = exp - 3 * 86_400_000;
+      if (threeBefore > now) {
+        out.push({
+          id: nid('gift3:' + g.id),
+          channelId: 'bills',
+          title: `${g.brand} gift card expires in 3 days`,
+          body: 'Use the remaining balance before it expires.',
+          schedule: { at: new Date(threeBefore), allowWhileIdle: true },
+          extra: { kind: 'gift', id: g.id },
+          smallIcon: 'ic_stat_fiscus',
+        });
+      }
+    }
+
+    if (out.length) await LocalNotifications.schedule({ notifications: out.slice(0, 40) });
+  } catch (e) {
+    console.warn('Bill/gift notifications', e);
   }
 }
 

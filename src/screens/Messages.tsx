@@ -3,7 +3,7 @@ import { useStore } from '../lib/store';
 import type { PaymentType, SmsRule } from '../lib/types';
 import { CATEGORIES } from '../lib/categories';
 import { money, prettyDate, uid } from '../lib/format';
-import { parseSms, seedRules, splitMessages, toDraft, type Draft } from '../lib/sms';
+import { isDuplicateTxn, parseSms, seedRules, splitMessages, toDraft, type Draft } from '../lib/sms';
 import { CatIcon } from '../components/CatIcon';
 import { CBtn, DeleteRow, FieldRow, Group, NavRow, SaveBtn, Sheet, Toggle, copyText, toast } from '../components/ui';
 import { IClipboard, IPlus, IRule, IWand } from '../components/Icons';
@@ -31,8 +31,11 @@ export function MessagesSheet({ initialText, onClose }: { initialText?: string; 
     return splitMessages(text)
       .map(parseSms)
       .filter((p): p is NonNullable<typeof p> => !!p)
-      .map((p) => ({ ...toDraft(p, data.rules ?? [], data.cards), _dupe: seen.has(p.hash) }));
-  }, [text, data.rules, data.cards, data.smsSeen]);
+      .map((p) => {
+        const d = toDraft(p, data.rules ?? [], data.cards);
+        return { ...d, _dupe: seen.has(p.hash) || isDuplicateTxn(d, data.transactions, data.cards) };
+      });
+  }, [text, data.rules, data.cards, data.smsSeen, data.transactions]);
   const unparsed = text.trim() && drafts.length === 0;
 
   const isOn = (d: Draft) => off[d._hash] === undefined ? d._parsed.kind === 'debit' && !d._ignored && !d._dupe : !off[d._hash];
@@ -184,6 +187,7 @@ function RuleEditor({ rule, onClose, onSave, onDelete }: { rule: SmsRule; onClos
 
 function AutomationGuide({ onClose }: { onClose: () => void }) {
   const url = `${location.origin}${location.pathname}#sms=`;
+  const autoUrl = `${location.origin}${location.pathname}#sms-auto=`;
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
   const [mode, setMode] = useState<'app' | 'safari'>(standalone ? 'app' : 'safari');
   const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
@@ -214,7 +218,9 @@ function AutomationGuide({ onClose }: { onClose: () => void }) {
             <Step n={2}>Add <b>URL Encode</b> with <b>Shortcut Input</b>.</Step>
             <Step n={3}>Add <b>Open URLs</b>: paste the link below, then insert <b>URL Encoded Text</b> after it.</Step>
             <div className="cell mono" style={{ fontSize: 13, wordBreak: 'break-all' }}>{url}</div>
-            <button className="cell tint" onClick={() => copyText(url, 'Link copied')}>Copy link</button>
+            <button className="cell tint" onClick={() => copyText(url, 'Link copied')}>Copy review link</button>
+            <div className="cell mono" style={{ fontSize: 13, wordBreak: 'break-all' }}>{autoUrl}</div>
+            <button className="cell tint" onClick={() => copyText(autoUrl, 'Auto-add link copied')}>Copy one-tap auto-add link</button>
           </Group>
         )}
         <Group header="2 · Make the automation" footer="Fiscus always asks before saving. Your SMS Rules fill in names, categories and cards.">

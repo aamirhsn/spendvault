@@ -3445,3 +3445,37 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .util-dot-bar i.on.good { background: var(--u-good); }
 .util-dot-bar i.on.warn { background: var(--u-warn); }
 .util-dot-bar i.on.bad { background: var(--u-bad); }
+
+/* Notification Center Bell Badge & Severity Dots */
+.notif-bell-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.notif-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--orange);
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
+}
+.notif-badge.urgent { background: var(--red); }
+.notif-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--blue);
+}
+.notif-dot.warn { background: var(--orange); }
+.notif-dot.bad { background: var(--red); }

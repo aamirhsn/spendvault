@@ -7,8 +7,10 @@ import { BudgetsSheet, budgetColor, fixedCats } from '../components/Budgets';
 import { CategoryBudgetsCard } from '../components/CategoryBudgetsCard';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
 import { MonthCal } from '../components/MonthCal';
+import { NotificationsSheet } from '../components/NotificationsSheet';
 import { sortTodos } from '../components/Todos';
-import { IChecklist, IChevron, IEdit, IMessage, IScan, ISettings } from '../components/Icons';
+import { buildAlerts, loadDismissedAlerts, saveDismissedAlerts } from '../lib/alerts';
+import { IBell, IChecklist, IChevron, IEdit, IMessage, IScan, ISettings } from '../components/Icons';
 import { CBtn } from '../components/ui';
 
 function cycleSpend(
@@ -84,6 +86,17 @@ export function Home() {
   const [budgets, setBudgets] = useState(false);
   const [spendingOpen, setSpendingOpen] = useState(false);
   const [duesOpen, setDuesOpen] = useState(false);
+  const [notifsOpen, setNotifsOpen] = useState(false);
+  const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(() => loadDismissedAlerts());
+
+  const alerts = useMemo(() => buildAlerts(data), [data]);
+  const unreadCount = useMemo(() => alerts.filter((a) => !dismissedAlerts.has(a.id)).length, [alerts, dismissedAlerts]);
+  const hasUrgent = useMemo(() => alerts.some((a) => !dismissedAlerts.has(a.id) && a.severity === 'bad'), [alerts, dismissedAlerts]);
+  const dismissAllAlerts = () => {
+    const next = new Set([...dismissedAlerts, ...alerts.map((a) => a.id)]);
+    saveDismissedAlerts(next);
+    setDismissedAlerts(next);
+  };
 
   const openTodos = useMemo(() => sortTodos((data.todos ?? []).filter((t) => !t.done)), [data.todos]);
   const dueTodos = useMemo(() => openTodos.filter((t) => t.due && t.due <= today).length, [openTodos, today]);
@@ -170,6 +183,14 @@ export function Home() {
           </div>
         </div>
         <div className="actions">
+          <span className="notif-bell-wrap">
+            <CBtn variant="glass" size="lg" icon={<IBell />} label="Notifications" onClick={() => setNotifsOpen(true)} />
+            {unreadCount > 0 && (
+              <span className={`notif-badge num${hasUrgent ? ' urgent' : ''}`} aria-hidden="true">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </span>
           <CBtn variant="glass" size="lg" icon={<IMessage />} label="Paste bank SMS" onClick={nav.pasteMessages} />
           <CBtn variant="glass" size="lg" icon={<ISettings />} label="Settings" onClick={nav.openSettings} />
         </div>
@@ -298,6 +319,13 @@ export function Home() {
         selectedMonth={selectedMonth}
       />
       <CardDuesViewSheet open={duesOpen} onClose={() => setDuesOpen(false)} />
+      <NotificationsSheet
+        open={notifsOpen}
+        onClose={() => setNotifsOpen(false)}
+        alerts={alerts}
+        dismissed={dismissedAlerts}
+        onDismissAll={dismissAllAlerts}
+      />
     </div>
   );
 }

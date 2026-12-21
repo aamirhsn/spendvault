@@ -49,6 +49,31 @@ function iso(y: number, mo: number, d: number) {
 const clean = (s: string) =>
   s.replace(/\s+/g, ' ').replace(/^(vpa|the|merchant|m\/s)\s+/i, '').replace(/[.,;:\-\s]+$/, '').trim();
 
+/** Bank-specific templates for cleaner merchant & card last-4 extraction. */
+function matchBankTemplate(raw: string): { merchant?: string; last4?: string; isCard?: boolean; isUpi?: boolean } | null {
+  const templates: { re: RegExp; map: (m: RegExpMatchArray) => { merchant?: string; last4?: string; isCard?: boolean; isUpi?: boolean } }[] = [
+    // HDFC Card: "Spent Rs.1,250 on HDFC Bank Card 4821 at SWIGGY on 2026-12-21"
+    { re: /on\s+hdfc\s+bank\s+(?:credit\s+|debit\s+)?card\s+(?:xx|x|\*+)?(\d{4})\s+at\s+([^.;,\n]+?)(?:\s+on\s+|\s+avl\b|$)/i, map: (m) => ({ last4: m[1], merchant: m[2], isCard: true }) },
+    // ICICI Card: "ICICI Bank Card XX9034 used for Rs 649 at AMAZON on 21-Dec-26"
+    { re: /icici\s+bank\s+(?:credit\s+|debit\s+)?card\s+(?:xx|x|\*+)?(\d{4})\s+used\s+for.*?\sat\s+([^.;,\n]+?)(?:\s+on\s+|\s+info\b|$)/i, map: (m) => ({ last4: m[1], merchant: m[2], isCard: true }) },
+    // Axis Bank Card: "INR 760.00 spent on Axis Bank Card no. XX1102 at ZOMATO on 21-12-26"
+    { re: /axis\s+bank\s+(?:credit\s+|debit\s+)?card\s+(?:no\.?\s*)?(?:xx|x|\*+)?(\d{4})\s+at\s+([^.;,\n]+?)(?:\s+on\s+|\s+avl\b|$)/i, map: (m) => ({ last4: m[1], merchant: m[2], isCard: true }) },
+    // SBI Card: "Rs.4,100.00 spent on your SBI Credit Card ending 5519 at MYNTRA on 21/12/26"
+    { re: /sbi\s+(?:credit\s+|debit\s+)?card\s+(?:ending\s+|xx|x|\*+)?(\d{4})\s+at\s+([^.;,\n]+?)(?:\s+on\s+|\s+trxn\b|\s+if\s+not\b|$)/i, map: (m) => ({ last4: m[1], merchant: m[2], isCard: true }) },
+    // Kotak: "Sent Rs.480.00 from Kotak Bank AC X1234 to BLUE TOKAI on 21-12-26"
+    { re: /from\s+kotak\s+bank\s+(?:ac|a\/c)\s+(?:x|\*|•+)?(\d{4})\s+to\s+([^.;,\n]+?)(?:\s+on\s+|\s+upi\b|$)/i, map: (m) => ({ last4: m[1], merchant: m[2], isUpi: /upi/i.test(raw) }) },
+    // Amex: "Alert: You've spent INR 3,200.00 on your AMEX Card **1008 at UBER"
+    { re: /amex\s+card\s+(?:\*+|x+)?(\d{4,5})\s+at\s+([^.;,\n]+?)(?:\s+on\s+|\s+if\b|$)/i, map: (m) => ({ last4: m[1].slice(-4), merchant: m[2], isCard: true }) },
+    // IDFC FIRST / IndusInd: "spent on IDFC FIRST Bank Card XX1234 at ..."
+    { re: /(?:idfc\s+first|indusind)\s+bank\s+(?:credit\s+|debit\s+)?card\s+(?:xx|x|\*+)?(\d{4})\s+at\s+([^.;,\n]+?)(?:\s+on\s+|\s+avl\b|$)/i, map: (m) => ({ last4: m[1], merchant: m[2], isCard: true }) },
+  ];
+  for (const t of templates) {
+    const m = raw.match(t.re);
+    if (m) return t.map(m);
+  }
+  return null;
+}
+
 export function parseSms(text: string): ParsedSms | null {
   const raw = text.trim();
   if (!raw) return null;
@@ -79,9 +104,10 @@ export function parseSms(text: string): ParsedSms | null {
   const kind: 'debit' | 'credit' =
     debit && (!credit || isCashbackPromo || isCreditedToMerchant || debitIdx < creditIdx) ? 'debit' : 'credit';
 
+  const tpl = matchBankTemplate(raw);
   const l4 = raw.match(/(?:card|a\/c|acct|account|ac)\b[^\d]{0,25}?(?:[x*•.]+\s*)?(\d{4})\b/i) ?? raw.match(/[xX*•]{2,}\s?(\d{4})\b/);
   const vpa = raw.match(/\b([\w.\-]{2,}@[a-z]{2,})\b/i)?.[1];
-  let merchant: string | undefined;
+  let merchant: string | undefined = tpl?.merchant ? clean(tpl.merchant) : undefined;
   const STOP = String.raw`(?=\s+(?:on|via|ref|upi|using|from|for|avl|avbl|info|txn|dated|at|is|has)\b|[.,;(:]|$)`;
   const bad = (m: string) => /\b(a\/c|acct|account|card|bank|vpa|your|ref|avl|limit)\b/i.test(m) || /^\d/.test(m) || /^(rs|inr|₹)\b/i.test(m);
   for (const prep of ['at', 'to', 'towards', 'for']) {
@@ -105,11 +131,11 @@ export function parseSms(text: string): ParsedSms | null {
     amount,
     kind,
     date: parseDate(raw) ?? todayISO(),
-    last4: l4?.[1],
+    last4: tpl?.last4 ?? l4?.[1],
     merchant,
     vpa,
-    isCard: /\bcard\b/i.test(raw),
-    isUpi: /\bupi\b|\bvpa\b/i.test(raw) || !!vpa,
+    isCard: tpl?.isCard ?? /\bcard\b/i.test(raw),
+    isUpi: tpl?.isUpi ?? (/\bupi\b|\bvpa\b/i.test(raw) || !!vpa),
   };
 }
 
@@ -175,6 +201,24 @@ export function toDraft(p: ParsedSms, rules: SmsRule[], cards: PaymentCard[]): D
     _parsed: p,
     _ignored: !!rule?.ignore,
   };
+}
+
+/** Smart duplicate check: matches exact SMS hash OR same amount + date + card last4 / merchant. */
+export function isDuplicateTxn(draft: Draft, txns: Transaction[], cards: PaymentCard[]): boolean {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const dMerch = norm(draft.description);
+  const dLast4 = draft._parsed.last4;
+  return txns.some((t) => {
+    if (Math.abs(t.amount - draft.amount) > 0.01) return false;
+    if (t.date !== draft.date) return false;
+    if (dLast4 && t.payment.type === 'card' && t.payment.cardId) {
+      const c = cards.find((x) => x.id === t.payment.cardId);
+      if (c && (c.last4 || c.number.slice(-4)) === dLast4) return true;
+    }
+    const tMerch = norm(t.description);
+    if (dMerch.length >= 4 && tMerch.length >= 4 && (dMerch.includes(tMerch) || tMerch.includes(dMerch))) return true;
+    return false;
+  });
 }
 
 /** Split pasted text into individual messages (blank lines, or one alert per line). */

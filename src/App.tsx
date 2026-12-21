@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from './lib/store';
 import { NavCtx, type Intent, type Nav, type SpendDraft, type Tab } from './lib/nav';
 import { toast } from './components/ui';
+import { isDuplicateTxn, parseSms, splitMessages, toDraft } from './lib/sms';
+import { money } from './lib/format';
 import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
 import { ReceiptSheet } from './components/ReceiptSheet';
@@ -52,7 +54,9 @@ function useTheme(pref: string | undefined) {
 
 
 export default function App() {
-  const { status, data } = useStore();
+  const { status, data, saveTransactions, deleteTransaction } = useStore();
+  const dataRef = useRef(data);
+  dataRef.current = data;
   useTheme(status === 'ready' ? data.settings.theme : undefined);
   const [tab, setTab] = useState<Tab>('home');
   const [form, setForm] = useState<{ open: boolean; draft?: SpendDraft; edit?: Transaction }>({ open: false });
@@ -64,21 +68,64 @@ export default function App() {
   const [highlightedTxnId, setHighlightedTxnId] = useState<string | null>(null);
   const flashTimer = useRef<number>(0);
 
-  // Bank SMS handed over by an iOS Shortcut: …/spendvault/#sms=<url-encoded message>
+  // Bank SMS handed over by an iOS Shortcut (#sms=... review, #sms-auto=... one-tap auto-add)
+  // OR via Android Chrome PWA Share Target (?text=... / ?title=...).
   useEffect(() => {
     if (status !== 'ready') return;
+    const autoAddText = async (raw: string) => {
+      const d = dataRef.current;
+      const seen = new Set(d.smsSeen ?? []);
+      const drafts = splitMessages(raw)
+        .map(parseSms)
+        .filter((p): p is NonNullable<typeof p> => !!p)
+        .map((p) => toDraft(p, d.rules ?? [], d.cards))
+        .filter((x) => x._parsed.kind === 'debit' && !x._ignored && !seen.has(x._hash) && !isDuplicateTxn(x, d.transactions, d.cards));
+      if (!drafts.length) {
+        setMessages({ open: true, text: raw });
+        return;
+      }
+      const items = drafts.map(({ _hash, _parsed, _ignored, _dupe, ...t }) => t);
+      const before = new Set(d.transactions.map((t) => t.id));
+      await saveTransactions(items, drafts.map((x) => x._hash));
+      const added = dataRef.current.transactions.filter((t) => !before.has(t.id));
+      const total = money(items.reduce((a, t) => a + t.amount, 0), d.settings.currency, { decimals: false });
+      toast(`${items.length} spend${items.length === 1 ? '' : 's'} auto-added`, {
+        kind: 'success',
+        detail: `${total} · from message`,
+        action: { label: 'Undo', run: () => added.forEach((t) => deleteTransaction(t.id)) },
+      });
+    };
+
     const read = () => {
-      const m = location.hash.match(/[#&]sms=([^&]*)/);
+      // 1. PWA Share Target (?text=... or ?title=...)
+      const qs = new URLSearchParams(location.search);
+      const shared = [qs.get('title'), qs.get('text'), qs.get('url')].filter(Boolean).join('\n').trim();
+      if (shared && (qs.has('text') || qs.has('title'))) {
+        qs.delete('title');
+        qs.delete('text');
+        qs.delete('url');
+        const nextSearch = qs.toString();
+        history.replaceState(null, '', location.pathname + (nextSearch ? `?${nextSearch}` : '') + location.hash);
+        setMessages({ open: true, text: shared });
+        return;
+      }
+
+      // 2. Hash handoff (#sms=... or #sms-auto=...)
+      const autoMatch = location.hash.match(/[#&]sms-auto=([^&]*)/);
+      const reviewMatch = location.hash.match(/[#&]sms=([^&]*)/);
+      const m = autoMatch ?? reviewMatch;
       if (!m) return;
       let text = m[1];
       try { text = decodeURIComponent(text.replace(/\+/g, ' ')); } catch { /* keep raw */ }
       history.replaceState(null, '', location.pathname + location.search);
-      setMessages({ open: true, text });
+      if (autoMatch) void autoAddText(text);
+      else setMessages({ open: true, text });
     };
+
     read();
     window.addEventListener('hashchange', read);
     return () => window.removeEventListener('hashchange', read);
-  }, [status]);
+  }, [status, saveTransactions, deleteTransaction]);
 
   const go = useCallback((t: Tab) => {
     setTab(t);
