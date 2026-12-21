@@ -18,7 +18,7 @@ const COL_INDEX: Partial<Record<Tab, number>> = {
   cards: 4,
 };
 
-/** Floating glass dock with a centered "+" button that opens Add Spend directly. */
+/** Dark navy icon-only floating dock with a centered cobalt-blue "+" button. */
 export function TabBar({
   tab,
   onChange,
@@ -34,36 +34,36 @@ export function TabBar({
     <button
       key={id}
       type="button"
-      className={`tab ${tab === id ? 'active' : ''}`}
+      className={`ndock-tab ${tab === id ? 'active' : ''}`}
       onClick={() => onChange(id)}
+      aria-label={label}
       aria-current={tab === id ? 'page' : undefined}
     >
-      <Icon className="tab-ic" strokeWidth={tab === id ? 2.25 : 1.85} />
-      <span>{label}</span>
+      <Icon strokeWidth={tab === id ? 2.2 : 1.9} width={22} height={22} />
     </button>
   );
 
   return (
     <div className="tabbar-wrap">
-      <nav className="tabbar tabbar-5 liquid" aria-label="Main">
+      <nav className="ndock" aria-label="Main">
         {col !== undefined && (
           <span
-            className="tab-lens"
+            className="ndock-lens"
             style={{
-              width: 'calc((100% - 10px) / 5)',
+              width: 'calc((100% - 12px) / 5)',
               transform: `translateX(${col * 100}%)`,
             }}
           />
         )}
         {LEFT_TABS.map(renderTab)}
-        <div className="tab-plus-slot">
+        <div className="ndock-plus-slot">
           <button
             type="button"
-            className="tab-plus"
+            className="ndock-plus"
             onClick={onAddSpend}
             aria-label="Add spend"
           >
-            <IPlus strokeWidth={2.5} />
+            <IPlus strokeWidth={2.5} width={24} height={24} />
           </button>
         </div>
         {RIGHT_TABS.map(renderTab)}

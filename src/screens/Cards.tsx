@@ -166,7 +166,7 @@ export function Cards() {
   const { data, vault, requestUnlock, updateSettings } = useStore();
   const nav = useNav();
   const { cards, settings, transactions } = data;
-  const [kind, setKind] = useState<'all' | CardKind>('all');
+  const [kind, setKind] = useState<CardKind>('credit');
   const [expanded, setExpanded] = useState(true);
   const [form, setForm] = useState<{ open: boolean; edit?: PaymentCard }>({ open: false });
   const [migrated, setMigrated] = useState(() => {
@@ -204,7 +204,7 @@ export function Cards() {
   const [detail, setDetail] = useState<string | null>(null);
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts, decimals: false });
 
-  const list = cards.filter((c) => kind === 'all' || c.kind === kind);
+  const list = cards.filter((c) => c.kind === kind);
   const credit = cards.filter((c) => c.kind === 'credit');
   const outstanding = credit.reduce((a, c) => a + (c.totalDue ?? 0) + (c.overdue ?? 0), 0);
   const current = detail ? cards.find((c) => c.id === detail) : undefined;
@@ -241,32 +241,37 @@ export function Cards() {
             <span className="card-restore-cta">Restore</span>
           </button>
         )}
-        {cards.length > 0 && (
-          <div className="anim-rise d2">
-            <Segmented full value={kind} onChange={setKind} options={[{ value: 'all', label: 'All' }, { value: 'credit', label: 'Credit' }, { value: 'debit', label: 'Debit' }]} />
-          </div>
-        )}
+        <div className="anim-rise d2">
+          <Segmented full value={kind} onChange={setKind} options={[{ value: 'credit', label: 'Credit' }, { value: 'debit', label: 'Debit' }]} />
+        </div>
 
         <div className="anim-rise d3">
           {list.length === 0 ? (
-            <Empty icon="💳" title="No cards yet" text="Add your credit and debit cards to track dues and choose them when logging spends." action={<button className="btn primary" onClick={() => openForm()}>Add card</button>} />
+            <Empty
+              icon="💳"
+              title={kind === 'credit' ? 'No credit cards yet' : 'No debit cards yet'}
+              text={kind === 'credit' ? 'Add your credit cards to track dues inside your credit wallet.' : 'Add your debit cards to keep them handy in your debit wallet.'}
+              action={<button className="btn primary" onClick={() => openForm()}>Add {kind} card</button>}
+            />
           ) : (
             <div className="wp-card">
               <div className="wp-head">
                 <div>
-                  <span className="wp-lbl">{kind === 'debit' ? 'Debit cards' : 'Total outstanding'}</span>
+                  <span className="wp-lbl">{kind === 'debit' ? 'Debit wallet' : 'Total outstanding'}</span>
                   <div className="wp-amt num">
                     {kind === 'debit' ? `${list.length} card${list.length === 1 ? '' : 's'}` : fmt(outstanding)}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="wp-hide-btn"
-                  onClick={() => updateSettings({ hideAmounts: !settings.hideAmounts })}
-                >
-                  {settings.hideAmounts ? <IEye width={15} /> : <IEyeOff width={15} />}
-                  <span>{settings.hideAmounts ? 'Show amount' : 'Hide amount'}</span>
-                </button>
+                {kind === 'credit' && (
+                  <button
+                    type="button"
+                    className="wp-hide-btn"
+                    onClick={() => updateSettings({ hideAmounts: !settings.hideAmounts })}
+                  >
+                    {settings.hideAmounts ? <IEye width={15} /> : <IEyeOff width={15} />}
+                    <span>{settings.hideAmounts ? 'Show amount' : 'Hide amount'}</span>
+                  </button>
+                )}
               </div>
 
               {/* Quilted Leather Wallet Pouch */}
@@ -282,16 +287,18 @@ export function Cards() {
                           ? fmt(owed)
                           : `••${c.last4}`
                         : `••${c.last4}`;
-                    const step = expanded ? 56 : 36;
+                    const step = expanded ? 54 : 40;
+                    const inkColor = c.art ? '#fff' : f.ink;
+                    const isLight = !c.art && f.logo === 'dark';
                     return (
                       <button
                         key={c.id}
                         type="button"
-                        className={`wp-slip ${over > 0 ? 'over' : ''}`}
+                        className={`wp-slip ${over > 0 ? 'over' : ''} ${isLight ? 'light' : 'dark'}`}
                         style={{
-                          background: c.art ? `url(${c.art}) center/cover` : f.bg,
-                          color: c.art ? '#fff' : f.ink,
-                          marginTop: idx === 0 ? 0 : -(110 - step),
+                          background: c.art ? `linear-gradient(180deg, rgba(0,0,0,0.48), rgba(0,0,0,0.18)), url(${c.art}) center/cover` : f.bg,
+                          color: inkColor,
+                          marginTop: idx === 0 ? 0 : -(104 - step),
                           zIndex: idx + 1,
                         }}
                         onClick={() => setDetail(c.id)}
@@ -300,7 +307,7 @@ export function Cards() {
                         <span className="wp-slip-top">
                           <span className="wp-slip-name ellipsis">
                             {c.name || c.bank}
-                            <small> {c.bank && c.name ? `· ${c.bank}` : `· ${c.kind === 'credit' ? 'Credit' : 'Debit'}`}</small>
+                            {c.bank && c.name ? <small> · {c.bank}</small> : null}
                           </span>
                           <span className="wp-slip-amt num">{rightText}</span>
                         </span>

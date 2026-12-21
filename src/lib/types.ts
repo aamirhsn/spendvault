@@ -125,9 +125,10 @@ export interface SavingEntry {
 export interface SavingGoal {
   id: ID;
   name: string;
-  icon: string; // emoji
+  icon: string; // icon key (tv, phone, laptop, plane...) or legacy emoji
   target: number;
   monthlyTarget?: number;
+  targetMonth?: string; // YYYY-MM
   entries: SavingEntry[];
   createdAt: number;
   updatedAt: number;
