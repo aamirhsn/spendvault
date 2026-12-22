@@ -198,6 +198,25 @@ export function Home() {
           />
         </div>
 
+        {/* PROMINENT TO-DO & MCC SCAN ACTIONS */}
+        <div className="act-row anim-rise d1">
+          <button type="button" className="act-btn act-todo" onClick={nav.openTodos} aria-label="Open to-do list">
+            <IChecklist width={19} height={19} />
+            <span className="act-lbl">To-do</span>
+            {dueTodos > 0 ? (
+              <span className="act-badge due num">{dueTodos} due</span>
+            ) : openTodos.length > 0 ? (
+              <span className="act-badge num">{openTodos.length}</span>
+            ) : null}
+          </button>
+
+          <button type="button" className="act-btn act-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
+            <IScan width={19} height={19} />
+            <span className="act-lbl">Scan MCC</span>
+            {merchants.length > 0 && <span className="act-badge num">{merchants.length}</span>}
+          </button>
+        </div>
+
         {/* COMPACT MONTHLY SPENDING BUDGET CARD */}
         <div className="card bud-mini anim-rise d1">
           <div className="row between">
@@ -225,25 +244,6 @@ export function Home() {
               </div>
             </>
           )}
-        </div>
-
-        {/* PROMINENT TO-DO & MCC SCAN ACTIONS */}
-        <div className="act-row anim-rise d1">
-          <button type="button" className="act-btn act-todo" onClick={nav.openTodos} aria-label="Open to-do list">
-            <IChecklist width={19} height={19} />
-            <span className="act-lbl">To-do</span>
-            {dueTodos > 0 ? (
-              <span className="act-badge due num">{dueTodos} due</span>
-            ) : openTodos.length > 0 ? (
-              <span className="act-badge num">{openTodos.length}</span>
-            ) : null}
-          </button>
-
-          <button type="button" className="act-btn act-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
-            <IScan width={19} height={19} />
-            <span className="act-lbl">Scan MCC</span>
-            {merchants.length > 0 && <span className="act-badge num">{merchants.length}</span>}
-          </button>
         </div>
 
         {/* 2-COLUMN BENTO GRID: SPENDING + CARD DUES */}
