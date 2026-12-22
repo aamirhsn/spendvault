@@ -7,6 +7,7 @@ import { money, parseISO, prettyDate, round2, todayISO } from '../lib/format';
 import { gcDiscountPct, gcEffectiveRatio } from '../lib/gc';
 import { categoryForMcc } from '../lib/mcc';
 import { CBtn, FieldRow, Group, NavRow, Sheet, Toggle, toast } from '../components/ui';
+import { DrawCheck, MorphDots, SavingsPop, prefersReducedMotion } from '../components/Motion';
 import { PAYMENT_LABELS } from '../components/TxnRow';
 import { LogoTile } from './GiftCards';
 import { CatIcon, categoryColor } from '../components/CatIcon';
@@ -38,6 +39,8 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
     Object.fromEntries((init.giftCards ?? []).map((g) => [g.giftCardId, g.amount ? String(g.amount) : ''])),
   );
   const [error, setError] = useState('');
+  const [savePhase, setSavePhase] = useState<'idle' | 'dots' | 'done'>('idle');
+  const [showVoucher, setShowVoucher] = useState(false);
   const [autoGift, setAutoGift] = useState<Set<string>>(() => new Set((init.giftCards ?? []).filter((g) => !g.amount).map((g) => g.giftCardId)));
 
   const giftOptions = useMemo(
@@ -100,6 +103,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   };
 
   const save = async () => {
+    if (savePhase !== 'idle') return;
     setError('');
     if (!(amt > 0)) { setError('Enter an amount'); return toast('Enter an amount first', { kind: 'warn' }); }
     if (ptype === 'card' && !cardId) return setError('Choose a card, or add one in the Cards tab.');
@@ -109,6 +113,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
     }
     if (giftSum > amt + 0.001) return setError('Gift cards cover more than the bill amount.');
     if (ptype === 'giftcard' && Math.abs(remainder) > 0.001) return setError('“Gift card only” needs gift cards to cover the full amount.');
+    setSavePhase('dots');
     await saveTransaction({
       id: edit?.id,
       amount: round2(amt),
@@ -121,8 +126,17 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       merchantId: merchantId || undefined,
       notes: edit?.notes ?? '',
     });
-    toast(edit ? 'Spend updated' : 'Spend added');
-    onClose();
+    if (prefersReducedMotion()) {
+      toast(edit ? 'Spend updated' : giftDisc > 0 ? `Saved ${fmt(giftDisc)} with gift card` : 'Spend added');
+      onClose();
+      return;
+    }
+    window.setTimeout(() => {
+      setSavePhase('done');
+      if (giftDisc > 0) setShowVoucher(true);
+      toast(edit ? 'Spend updated' : 'Spend added');
+      window.setTimeout(() => onClose(), giftDisc > 0 ? 860 : 420);
+    }, 290);
   };
 
   const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return todayISO(d); })();
@@ -199,7 +213,8 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
         />
       ) : undefined}
     >
-      <div className="sf">
+      <div className={`sf ${showVoucher ? 'voucher-dim' : ''}`}>
+        {showVoucher && <SavingsPop amount={fmt(giftDisc)} />}
         {/* Category-tinted Amount & Description Hero */}
         <div className="sf-hero" style={{ ['--hc' as string]: catColor }}>
           <button type="button" className="sf-cat-pill" onClick={(e) => openPicker('category', e.currentTarget)}>
@@ -319,13 +334,24 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
           ))}
         </div>
 
-        <button type="button" className="sf-save" onClick={save}>
-          <ICheck strokeWidth={2.6} width={20} />
-          <span>{edit ? 'Save changes' : amt > 0 ? `Add ${fmt(giftDisc > 0 ? actualAmt : amt)}` : 'Add spend'}</span>
-          {useGift && giftSum > 0 && (
-            <em className="sf-save-sub">
-              {giftDisc > 0 ? `Bill ${fmt(amt)} · saved ${fmt(giftDisc)}` : `−${fmt(giftSum)} gift`}
-            </em>
+        <button type="button" className={`sf-save ${savePhase !== 'idle' ? 'busy' : ''} ${savePhase === 'done' ? 'done' : ''}`} disabled={savePhase !== 'idle'} onClick={save}>
+          {savePhase === 'dots' ? (
+            <MorphDots />
+          ) : savePhase === 'done' ? (
+            <span className="ox-inline-done">
+              <DrawCheck size={22} strokeWidth={3} />
+              <span>{edit ? 'Saved' : 'Added'}</span>
+            </span>
+          ) : (
+            <>
+              <ICheck strokeWidth={2.6} width={20} />
+              <span>{edit ? 'Save changes' : amt > 0 ? `Add ${fmt(giftDisc > 0 ? actualAmt : amt)}` : 'Add spend'}</span>
+              {useGift && giftSum > 0 && (
+                <em className="sf-save-sub">
+                  {giftDisc > 0 ? `Bill ${fmt(amt)} · saved ${fmt(giftDisc)}` : `−${fmt(giftSum)} gift`}
+                </em>
+              )}
+            </>
           )}
         </button>
       </div>

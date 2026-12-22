@@ -7,6 +7,7 @@ import { cardLength, daysUntil, detectNetwork, digits, groupCardNumber, luhnVali
 import { cardCycleSpend } from '../lib/gc';
 import { Logo, fileToDataUrl, hasLogo } from '../lib/logos';
 import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, AddFab } from '../components/ui';
+import { DrawCheck, MorphDots, prefersReducedMotion } from '../components/Motion';
 import { LogoPicker } from '../components/LogoPicker';
 import { IAlert, IBank, IBell, ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, ITag, IUser, IWallet } from '../components/Icons';
 
@@ -91,15 +92,45 @@ function BankMark({ children }: { children: React.ReactNode }) {
 }
 
 /** Wallet-style card face. Always shows full card number when unlocked; `reveal` / `revealMeta` reveals expiry and CVV. */
-export function CardVisual({ c, reveal, revealMeta }: { c: PaymentCard; reveal?: boolean; revealMeta?: boolean }) {
+export function CardVisual({ c, reveal, revealMeta, interactive = false }: { c: PaymentCard; reveal?: boolean; revealMeta?: boolean; interactive?: boolean }) {
   const { data } = useStore();
+  const wrapRef = useRef<HTMLDivElement>(null);
   const f = finishFor(cardFinishKey(c));
   const light = f.logo === 'dark';
   const bankLogo = hasLogo(c.bank, data.logos) ? <Logo name={c.bank} tone={light ? 'dark' : 'white'} /> : null;
   const showMeta = !!(reveal || revealMeta);
   const fullNumber = c.number ? groupCardNumber(c.number) : `•••• •••• •••• ${c.last4}`;
+
+  const onTiltMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!interactive || prefersReducedMotion()) return;
+    const el = wrapRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+    const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+    el.style.setProperty('--rx', `${((0.5 - py) * 12).toFixed(2)}deg`);
+    el.style.setProperty('--ry', `${((px - 0.5) * 14).toFixed(2)}deg`);
+    el.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
+    el.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
+    el.style.setProperty('--hue', `${Math.round((px - 0.5) * 140 + (py - 0.5) * 80)}deg`);
+    el.classList.add('tilting');
+  };
+  const resetTilt = () => {
+    const el = wrapRef.current;
+    if (!el) return;
+    el.classList.remove('tilting');
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+  };
+
   return (
-    <div className="pcard-wrap">
+    <div
+      ref={wrapRef}
+      className={`pcard-wrap ${interactive ? 'tiltable' : ''}`}
+      onPointerMove={interactive ? onTiltMove : undefined}
+      onPointerLeave={interactive ? resetTilt : undefined}
+      onPointerCancel={interactive ? resetTilt : undefined}
+    >
       <div className="pcard" style={{ ['--ink' as string]: c.art ? '#fff' : f.ink }}>
         {c.art ? (
           <>
@@ -113,6 +144,7 @@ export function CardVisual({ c, reveal, revealMeta }: { c: PaymentCard; reveal?:
             <div className="sheen" />
           </>
         )}
+        {interactive && <div className="pcard-holo" aria-hidden="true" />}
         <div className="edge" />
         <div className="face">
           {!c.art && (
@@ -150,7 +182,7 @@ export function Cards() {
   const nav = useNav();
   const { cards, settings, transactions } = data;
   const [kind, setKind] = useState<CardKind>('credit');
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [dragDy, setDragDy] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef<{ id: number; startY: number; startT: number; active: boolean; didDrag: boolean } | null>(null);
@@ -438,6 +470,7 @@ function CardDetail({ c, cycle, onCopy, onRestore, onClose, onEdit }: { c: Payme
   const { data, saveCard, deleteCard } = useStore();
   const [showMeta, setShowMeta] = useState(false);
   const [dues, setDues] = useState(false);
+  const [payPhase, setPayPhase] = useState<'idle' | 'dots' | 'done'>('idle');
   const cur = data.settings.currency;
   const m = (n?: number) => (n == null ? '—' : money(n, cur));
   const due = c.dueDay ? nextDayOfMonth(c.dueDay) : null;
@@ -465,7 +498,7 @@ function CardDetail({ c, cycle, onCopy, onRestore, onClose, onEdit }: { c: Payme
   return (
     <Sheet open onClose={onClose} title={c.name || c.bank} actions={<EditBtn onClick={onEdit} />}>
       <div className="stack-lg">
-        <CardVisual c={c} revealMeta={showMeta} />
+        <CardVisual c={c} revealMeta={showMeta} interactive />
 
         <div className="card-quick-actions" style={{ marginTop: -4 }}>
           <button type="button" className="card-act-btn" onClick={copyNum}>
@@ -528,7 +561,34 @@ function CardDetail({ c, cycle, onCopy, onRestore, onClose, onEdit }: { c: Payme
         {c.kind === 'credit' && (
           <div className="group">
             <button className="cell tint" onClick={() => setDues(true)}>Update dues</button>
-            <button className="cell tint" disabled={!((c.totalDue ?? 0) + (c.overdue ?? 0))} style={{ opacity: (c.totalDue ?? 0) + (c.overdue ?? 0) ? 1 : 0.4 }} onClick={async () => { await saveCard({ ...c, totalDue: 0, minDue: 0, overdue: 0, lastPaid: todayISO() }); toast('Marked as paid', { detail: 'Dues for this card are now ₹0.' }); }}>Mark as paid</button>
+            <button
+              className={`cell tint ox-pay-btn ${payPhase === 'done' ? 'done' : ''}`}
+              disabled={payPhase !== 'idle' || !((c.totalDue ?? 0) + (c.overdue ?? 0))}
+              style={{ opacity: payPhase !== 'idle' || (c.totalDue ?? 0) + (c.overdue ?? 0) ? 1 : 0.4 }}
+              onClick={async () => {
+                if (payPhase !== 'idle') return;
+                setPayPhase('dots');
+                await saveCard({ ...c, totalDue: 0, minDue: 0, overdue: 0, lastPaid: todayISO() });
+                if (prefersReducedMotion()) {
+                  setPayPhase('idle');
+                  toast('Marked as paid', { detail: 'Dues for this card are now ₹0.' });
+                  return;
+                }
+                window.setTimeout(() => {
+                  setPayPhase('done');
+                  toast('Marked as paid', { detail: 'Dues for this card are now ₹0.' });
+                  window.setTimeout(() => setPayPhase('idle'), 900);
+                }, 320);
+              }}
+            >
+              {payPhase === 'dots' ? (
+                <MorphDots dark />
+              ) : payPhase === 'done' ? (
+                <span className="ox-inline-done"><DrawCheck size={17} strokeWidth={2.8} /> Paid</span>
+              ) : (
+                'Mark as paid'
+              )}
+            </button>
           </div>
         )}
 

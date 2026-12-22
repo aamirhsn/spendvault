@@ -409,6 +409,9 @@ button.cell:active, a.cell:active { background: var(--fill); }
   }
   .wp-slip { transform: none !important; }
   .sf-amt-tick { animation: none !important; }
+  .pcard-wrap.tiltable .pcard { transform: none !important; }
+  .pcard-holo { opacity: 0 !important; }
+  .ox-dots i, .ox-ring .r1, .ox-ring .r2, .ox-voucher, .ox-check path { animation: none !important; stroke-dashoffset: 0 !important; }
 }
 
 .err { font-size: 14px; color: var(--red); padding-left: 4px; }
@@ -4043,3 +4046,344 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   transition: transform 0.18s var(--spring), background 0.18s ease;
 }
 .ndock-plus:active { transform: scale(0.9); background: #1d4be0; }
+
+/* =====================================================================
+   21ar/open-ui Inspired Motion Primitives
+   - snippets/009: Continue Button to Tick (rippling square dots -> tick)
+   - snippets/046: Reward Voucher Pop (gift card discount celebration)
+   - snippets/093: Swipe Decision Card Stack (SMS review deck + ring check)
+   - shots/1982:   Apple Wallet holographic tilt sheen on CardVisual
+   ===================================================================== */
+
+/* snippets/009 — four small square dots that ripple then gather */
+.ox-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 20px;
+}
+.ox-dots i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: #ffffff;
+  animation: ox-dot-ripple 0.48s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+.ox-dots.dark i { background: var(--tint); }
+.ox-dots i:nth-child(2) { animation-delay: 45ms; }
+.ox-dots i:nth-child(3) { animation-delay: 90ms; }
+.ox-dots i:nth-child(4) { animation-delay: 135ms; }
+@keyframes ox-dot-ripple {
+  0% { transform: translateY(0) scale(1); opacity: 0.7; }
+  35% { transform: translateY(-5px) scale(1.15); opacity: 1; }
+  70% { transform: translateY(0) scale(0.95); opacity: 1; }
+  100% { transform: translateY(0) scale(0.5); opacity: 0.4; }
+}
+
+.ox-check path {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: ox-draw-check 0.28s var(--ease) forwards;
+}
+@keyframes ox-draw-check {
+  to { stroke-dashoffset: 0; }
+}
+
+.ox-inline-done {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.sf-save.busy { opacity: 0.96; }
+.sf-save.done {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+.ox-pay-btn.done { color: var(--green) !important; }
+
+/* snippets/046 — Reward voucher pop for gift card discounts */
+.sf { position: relative; }
+.sf.voucher-dim > :not(.ox-voucher-wrap) {
+  opacity: 0.28;
+  filter: blur(1px);
+  transition: opacity 0.22s ease, filter 0.22s ease;
+  pointer-events: none;
+}
+.ox-voucher-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.ox-voucher {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #16a34a 0%, #059669 100%);
+  color: #ffffff;
+  box-shadow:
+    0 22px 48px -12px rgba(5, 150, 105, 0.58),
+    0 0 0 1px rgba(255, 255, 255, 0.28) inset;
+  animation: ox-voucher-pop 0.86s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.ox-voucher-star {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.22);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ox-voucher-copy b {
+  display: block;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.ox-voucher-copy small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.88;
+  margin-top: 2px;
+}
+@keyframes ox-voucher-pop {
+  0% { transform: scale(0.55) rotate(-4deg); opacity: 0; }
+  26% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+  42% { transform: scale(1) rotate(0deg); opacity: 1; }
+  72% { transform: scale(0.97) translateY(0); opacity: 1; }
+  100% { transform: scale(0.84) translateY(-48px); opacity: 0; }
+}
+
+/* snippets/093 — Pulsing confirmation ring with self-drawing check */
+.ox-ring-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.ox-ring {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+}
+.ox-ring .core {
+  position: relative;
+  z-index: 2;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #16a34a 0%, #059669 100%);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 26px -8px rgba(5, 150, 105, 0.55);
+}
+.ox-ring .r1,
+.ox-ring .r2 {
+  position: absolute;
+  inset: 5px;
+  border-radius: 999px;
+  border: 2px solid #16a34a;
+  opacity: 0;
+  animation: ox-ring-pulse 0.65s ease-out forwards;
+}
+.ox-ring .r2 { animation-delay: 140ms; }
+@keyframes ox-ring-pulse {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.72); opacity: 0; }
+}
+.ox-ring-lbl {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--label);
+}
+
+/* shots/1982 — Subtle holographic dot pattern & metallic sheen on CardVisual */
+.pcard-wrap.tiltable {
+  perspective: 900px;
+  touch-action: pan-y;
+}
+.pcard-wrap.tiltable .pcard {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.35s var(--spring);
+  will-change: transform;
+}
+.pcard-wrap.tiltable.tilting .pcard {
+  transition: transform 0.08s ease-out;
+}
+.pcard-holo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  mix-blend-mode: overlay;
+  background:
+    radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.08) 42%, transparent 68%),
+    radial-gradient(circle, rgba(255, 255, 255, 0.35) 1px, transparent 1.5px);
+  background-size: 100% 100%, 14px 14px;
+  filter: hue-rotate(var(--hue, 0deg));
+  transition: opacity 0.28s ease;
+}
+.pcard-wrap.tiltable.tilting .pcard-holo { opacity: 0.58; }
+
+/* snippets/093 — SMS Swipe Decision Card Stack */
+.sms-deck-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sms-deck-stage {
+  position: relative;
+  height: 204px;
+  width: 100%;
+}
+.sms-deck-card {
+  position: absolute;
+  inset: 0 4px 14px;
+  background: var(--card);
+  border-radius: 24px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: inset 0 0 0 0.5px var(--sep), 0 12px 28px -18px rgba(15, 23, 42, 0.3);
+  transition: transform 0.28s var(--spring), opacity 0.24s ease;
+  touch-action: pan-y;
+  user-select: none;
+}
+.sms-deck-card.top { cursor: grab; }
+.sms-deck-card.top:active { cursor: grabbing; }
+.sms-deck-card.top:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.sms-deck-card.fly { transition: transform 0.26s ease-in, opacity 0.22s ease; }
+.sms-deck-confirm,
+.sms-deck-done {
+  position: relative;
+  inset: auto;
+  min-height: 190px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.sms-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sms-card-amt {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.sms-card-title {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 750;
+  margin-top: 2px;
+}
+.sms-card-sub {
+  font-size: 12.5px;
+  color: var(--label-2);
+}
+.sms-card-note {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--orange) 14%, transparent);
+  color: var(--orange);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.sms-card-cat {
+  align-self: flex-start;
+  margin-top: auto;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--fill);
+  color: var(--tint);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.sms-card-idx {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--label-3);
+}
+.sms-stamp {
+  position: absolute;
+  top: 14px;
+  z-index: 4;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+.sms-stamp.add {
+  left: 14px;
+  background: color-mix(in srgb, var(--green) 16%, var(--card));
+  color: #0b7a4c;
+  box-shadow: inset 0 0 0 1.5px #10a36b;
+  transform: rotate(-8deg);
+}
+.sms-stamp.skip {
+  right: 14px;
+  background: var(--fill);
+  color: var(--label-2);
+  box-shadow: inset 0 0 0 1.5px var(--sep);
+  transform: rotate(8deg);
+}
+.sms-deck-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sms-act {
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 700;
+  touch-action: manipulation;
+  transition: transform 0.16s var(--spring);
+}
+.sms-act:active { transform: scale(0.95); }
+.sms-act.skip {
+  background: var(--fill);
+  color: var(--label);
+}
+.sms-act.add {
+  background: linear-gradient(135deg, #12b87a 0%, #0d9460 100%);
+  color: #fff;
+}

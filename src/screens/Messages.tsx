@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import type { PaymentType, SmsRule } from '../lib/types';
 import { CATEGORIES } from '../lib/categories';
 import { money, prettyDate, uid } from '../lib/format';
 import { isDuplicateTxn, parseSms, seedRules, splitMessages, toDraft, type Draft } from '../lib/sms';
 import { CatIcon } from '../components/CatIcon';
-import { CBtn, DeleteRow, FieldRow, Group, NavRow, SaveBtn, Sheet, Toggle, copyText, toast } from '../components/ui';
-import { IClipboard, IPlus, IRule, IWand } from '../components/Icons';
+import { RingCheck, prefersReducedMotion } from '../components/Motion';
+import { CBtn, DeleteRow, FieldRow, Group, NavRow, SaveBtn, Segmented, Sheet, Toggle, copyText, toast } from '../components/ui';
+import { ICheck, IClipboard, IClose, IPlus, IRule, IWand } from '../components/Icons';
 import { PAYMENT_LABELS, paymentLabel } from '../components/TxnRow';
 
 /** Import spends from pasted bank SMS (or one handed over by an iOS Shortcut). */
@@ -15,6 +16,12 @@ export function MessagesSheet({ initialText, onClose }: { initialText?: string; 
   const [text, setText] = useState(initialText ?? '');
   const [off, setOff] = useState<Record<string, boolean>>({});
   const [cats, setCats] = useState<Record<string, string>>({});
+  const [reviewMode, setReviewMode] = useState<'deck' | 'list'>('deck');
+  const [deckIdx, setDeckIdx] = useState(0);
+  const [deckDx, setDeckDx] = useState(0);
+  const [deckFlying, setDeckFlying] = useState<null | 'left' | 'right'>(null);
+  const [deckCheck, setDeckCheck] = useState(false);
+  const deckDragRef = useRef<{ id: number; startX: number; startT: number; active: boolean } | null>(null);
   const [panel, setPanel] = useState<null | 'rules' | 'auto'>(null);
   const fmt = (n: number) => money(n, data.settings.currency);
 
@@ -41,6 +48,55 @@ export function MessagesSheet({ initialText, onClose }: { initialText?: string; 
   const isOn = (d: Draft) => off[d._hash] === undefined ? d._parsed.kind === 'debit' && !d._ignored && !d._dupe : !off[d._hash];
   const chosen = drafts.filter(isOn);
 
+  const decideDeck = (keep: boolean) => {
+    const cur = drafts[deckIdx];
+    if (!cur || deckFlying || deckCheck) return;
+    setOff((o) => ({ ...o, [cur._hash]: !keep }));
+    const advance = () => {
+      setDeckDx(0);
+      setDeckFlying(null);
+      setDeckCheck(false);
+      setDeckIdx((i) => i + 1);
+    };
+    if (prefersReducedMotion()) {
+      advance();
+      return;
+    }
+    setDeckFlying(keep ? 'right' : 'left');
+    window.setTimeout(() => {
+      if (keep) {
+        setDeckCheck(true);
+        window.setTimeout(advance, 560);
+      } else {
+        advance();
+      }
+    }, 240);
+  };
+
+  const onDeckDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (deckFlying || deckCheck || e.button !== 0) return;
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'SELECT' || tag === 'OPTION' || tag === 'BUTTON') return;
+    deckDragRef.current = { id: e.pointerId, startX: e.clientX, startT: performance.now(), active: true };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  };
+  const onDeckMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = deckDragRef.current;
+    if (!d || !d.active || d.id !== e.pointerId) return;
+    setDeckDx(Math.max(-220, Math.min(220, e.clientX - d.startX)));
+  };
+  const onDeckUp = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
+    const d = deckDragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const vel = dx / Math.max(1, performance.now() - d.startT);
+    deckDragRef.current = null;
+    if (cancelled) { setDeckDx(0); return; }
+    if (dx >= 72 || vel >= 0.45) decideDeck(true);
+    else if (dx <= -72 || vel <= -0.45) decideDeck(false);
+    else setDeckDx(0);
+  };
+
   const paste = async () => {
     try {
       const t = await navigator.clipboard.readText();
@@ -63,7 +119,7 @@ export function MessagesSheet({ initialText, onClose }: { initialText?: string; 
       <div className="stack-lg">
         <Group footer="Paste one or more bank / UPI / card alerts. Nothing leaves your device.">
           <div className="cell" style={{ alignItems: 'flex-start' }}>
-            <textarea style={{ minHeight: 84 }} placeholder="e.g. Rs.250 debited from A/c XX1234 to VPA swiggy@icici…" value={text} onChange={(e) => { setText(e.target.value); setOff({}); }} aria-label="Bank messages" />
+            <textarea style={{ minHeight: 84 }} placeholder="e.g. Rs.250 debited from A/c XX1234 to VPA swiggy@icici…" value={text} onChange={(e) => { setText(e.target.value); setOff({}); setDeckIdx(0); setDeckDx(0); setDeckFlying(null); setDeckCheck(false); }} aria-label="Bank messages" />
           </div>
           <button className="cell tint" onClick={paste}><IClipboard width={18} /> Paste from clipboard</button>
         </Group>
@@ -71,29 +127,135 @@ export function MessagesSheet({ initialText, onClose }: { initialText?: string; 
         {unparsed && <div className="group-f bad" style={{ marginTop: -12 }}>Couldn’t find a transaction amount in that text.</div>}
 
         {drafts.length > 0 && (
-          <Group header={`Found ${drafts.length} · ${chosen.length} selected`}>
-            {drafts.map((d) => {
-              const on = isOn(d);
-              const cat = cats[d._hash] ?? d.category;
-              const note = d._parsed.kind === 'credit' ? 'Money received — not a spend' : d._dupe ? 'Already imported' : d._ignored ? 'Ignored by a rule' : null;
-              return (
-                <div key={d._hash} className="cell" style={{ ['--inset' as string]: '68px', opacity: on ? 1 : 0.55 }}>
-                  <CatIcon name={cat} size={40} round />
-                  <span className="grow">
-                    <div className="t ellipsis" style={{ fontWeight: 500 }}>{d.description}</div>
-                    <div className="st ellipsis">{prettyDate(d.date)} · {paymentLabel({ ...d, id: '', createdAt: 0, updatedAt: 0 }, data.cards)}</div>
-                    {note ? <div className="tiny warn" style={{ marginTop: 2 }}>{note}</div> : (
-                      <select value={cat} onChange={(e) => setCats((c) => ({ ...c, [d._hash]: e.target.value }))} style={{ textAlign: 'left', textAlignLast: 'left', color: 'var(--tint)', fontSize: 13, padding: 0, background: 'none', marginTop: 2, flex: 'none', display: 'block' }} aria-label="Category">
-                        {CATEGORIES.map((c) => <option key={c.name}>{c.name}</option>)}
-                      </select>
-                    )}
-                  </span>
-                  <span className="amt-col"><div className={`a ${d._parsed.kind === 'debit' ? 'neg' : 'pos'}`}>{d._parsed.kind === 'debit' ? '−' : '+'}{fmt(d.amount)}</div></span>
-                  <Toggle on={on} onChange={(v) => setOff((o) => ({ ...o, [d._hash]: !v }))} label="Include" />
-                </div>
-              );
-            })}
-          </Group>
+          <div className="stack">
+            <div className="row between" style={{ padding: '0 2px' }}>
+              <span className="label-xs">Found {drafts.length} · {chosen.length} selected</span>
+              <Segmented
+                value={reviewMode}
+                onChange={setReviewMode}
+                options={[{ value: 'deck', label: 'Deck' }, { value: 'list', label: 'List' }]}
+              />
+            </div>
+
+            {reviewMode === 'deck' ? (
+              <div className="sms-deck-wrap">
+                {deckCheck ? (
+                  <div className="sms-deck-card sms-deck-confirm">
+                    <RingCheck label="Kept for import" />
+                  </div>
+                ) : deckIdx >= drafts.length ? (
+                  <div className="sms-deck-card sms-deck-done">
+                    <RingCheck label={`${chosen.length} ready to add`} />
+                    <div className="row" style={{ gap: 8, marginTop: 12 }}>
+                      <button type="button" className="btn secondary" onClick={() => setDeckIdx(0)}>Review again</button>
+                      {chosen.length > 0 && <button type="button" className="btn primary" onClick={add}>Add {chosen.length}</button>}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="sms-deck-stage">
+                      {drafts.slice(deckIdx, deckIdx + 3).reverse().map((d, revIdx, arr) => {
+                        const pos = arr.length - 1 - revIdx; // 0 = top
+                        const isTop = pos === 0;
+                        const cat = cats[d._hash] ?? d.category;
+                        const note = d._parsed.kind === 'credit' ? 'Money received' : d._dupe ? 'Already imported' : d._ignored ? 'Ignored by rule' : null;
+                        const flyX = deckFlying === 'right' ? 380 : deckFlying === 'left' ? -380 : deckDx;
+                        const rot = isTop ? (deckFlying ? flyX * 0.04 : deckDx * 0.045) : pos === 1 ? -2.4 : 2.6;
+                        const scale = isTop ? 1 : 1 - pos * 0.045;
+                        const ty = isTop ? 0 : pos * 9;
+                        const keepOpacity = isTop ? Math.max(0, Math.min(1, (deckDx - 20) / 60)) : 0;
+                        const skipOpacity = isTop ? Math.max(0, Math.min(1, (-deckDx - 20) / 60)) : 0;
+                        return (
+                          <div
+                            key={d._hash}
+                            className={`sms-deck-card ${isTop ? 'top' : ''} ${deckFlying && isTop ? 'fly' : ''}`}
+                            tabIndex={isTop ? 0 : -1}
+                            role={isTop ? 'region' : undefined}
+                            aria-label={isTop ? `Message ${deckIdx + 1} of ${drafts.length}: ${d.description}, ${fmt(d.amount)}` : undefined}
+                            style={{
+                              zIndex: 10 - pos,
+                              transform: isTop
+                                ? `translateX(${flyX}px) rotate(${rot}deg)`
+                                : `translateY(${ty}px) scale(${scale}) rotate(${rot}deg)`,
+                              opacity: isTop ? (deckFlying ? 0 : 1) : 0.85 - pos * 0.2,
+                              transition: isTop && deckDragRef.current ? 'none' : undefined,
+                            }}
+                            onPointerDown={isTop ? onDeckDown : undefined}
+                            onPointerMove={isTop ? onDeckMove : undefined}
+                            onPointerUp={isTop ? (e) => onDeckUp(e, false) : undefined}
+                            onPointerCancel={isTop ? (e) => onDeckUp(e, true) : undefined}
+                            onKeyDown={isTop ? (e) => {
+                              if (e.key === 'ArrowRight') { e.preventDefault(); decideDeck(true); }
+                              if (e.key === 'ArrowLeft') { e.preventDefault(); decideDeck(false); }
+                            } : undefined}
+                          >
+                            {isTop && <span className="sms-stamp add" style={{ opacity: keepOpacity }}>ADD</span>}
+                            {isTop && <span className="sms-stamp skip" style={{ opacity: skipOpacity }}>SKIP</span>}
+                            <div className="sms-card-head">
+                              <CatIcon name={cat} size={42} round />
+                              <div className="sms-card-amt num">{d._parsed.kind === 'debit' ? '−' : '+'}{fmt(d.amount)}</div>
+                            </div>
+                            <div className="sms-card-title ellipsis">{d.description}</div>
+                            <div className="sms-card-sub">
+                              {prettyDate(d.date)} · {paymentLabel({ ...d, id: '', createdAt: 0, updatedAt: 0 }, data.cards)}
+                            </div>
+                            {note ? (
+                              <span className="sms-card-note">{note}</span>
+                            ) : (
+                              <select
+                                className="sms-card-cat"
+                                value={cat}
+                                onChange={(e) => setCats((c) => ({ ...c, [d._hash]: e.target.value }))}
+                                aria-label="Category"
+                              >
+                                {CATEGORIES.map((c) => <option key={c.name}>{c.name}</option>)}
+                              </select>
+                            )}
+                            {isTop && <div className="sms-card-idx num">{deckIdx + 1} / {drafts.length}</div>}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="sms-deck-actions">
+                      <button type="button" className="sms-act skip" onClick={() => decideDeck(false)} aria-label="Skip message">
+                        <IClose width={18} strokeWidth={2.5} />
+                        <span>Skip</span>
+                      </button>
+                      <button type="button" className="sms-act add" onClick={() => decideDeck(true)} aria-label="Keep message">
+                        <ICheck width={18} strokeWidth={2.6} />
+                        <span>Add</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <Group>
+                {drafts.map((d) => {
+                  const on = isOn(d);
+                  const cat = cats[d._hash] ?? d.category;
+                  const note = d._parsed.kind === 'credit' ? 'Money received — not a spend' : d._dupe ? 'Already imported' : d._ignored ? 'Ignored by a rule' : null;
+                  return (
+                    <div key={d._hash} className="cell" style={{ ['--inset' as string]: '68px', opacity: on ? 1 : 0.55 }}>
+                      <CatIcon name={cat} size={40} round />
+                      <span className="grow">
+                        <div className="t ellipsis" style={{ fontWeight: 500 }}>{d.description}</div>
+                        <div className="st ellipsis">{prettyDate(d.date)} · {paymentLabel({ ...d, id: '', createdAt: 0, updatedAt: 0 }, data.cards)}</div>
+                        {note ? <div className="tiny warn" style={{ marginTop: 2 }}>{note}</div> : (
+                          <select value={cat} onChange={(e) => setCats((c) => ({ ...c, [d._hash]: e.target.value }))} style={{ textAlign: 'left', textAlignLast: 'left', color: 'var(--tint)', fontSize: 13, padding: 0, background: 'none', marginTop: 2, flex: 'none', display: 'block' }} aria-label="Category">
+                            {CATEGORIES.map((c) => <option key={c.name}>{c.name}</option>)}
+                          </select>
+                        )}
+                      </span>
+                      <span className="amt-col"><div className={`a ${d._parsed.kind === 'debit' ? 'neg' : 'pos'}`}>{d._parsed.kind === 'debit' ? '−' : '+'}{fmt(d.amount)}</div></span>
+                      <Toggle on={on} onChange={(v) => setOff((o) => ({ ...o, [d._hash]: !v }))} label="Include" />
+                    </div>
+                  );
+                })}
+              </Group>
+            )}
+          </div>
         )}
 
         {chosen.length > 0 && <button className="btn primary block" onClick={add}>Add {chosen.length} spend{chosen.length === 1 ? '' : 's'}</button>}
