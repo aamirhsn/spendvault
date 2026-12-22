@@ -3541,6 +3541,54 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 }
 .notif-dot.warn { background: var(--orange); }
 .notif-dot.bad { background: var(--red); }
+.notif-ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 0.5px rgba(15, 23, 42, 0.06);
+}
+.notif-ic.info { background: #e8f1ff; color: #2563eb; }
+.notif-ic.warn { background: #fff3e0; color: #d97706; }
+.notif-ic.bad { background: #ffeaea; color: #dc2626; }
+.notif-ic.gift { background: #ffebf3; color: #db2777; }
+:root[data-theme='dark'] .notif-ic.info { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+:root[data-theme='dark'] .notif-ic.warn { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+:root[data-theme='dark'] .notif-ic.bad { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+:root[data-theme='dark'] .notif-ic.gift { background: rgba(236, 72, 153, 0.22); color: #f9a8d4; }
+.notif-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 14px;
+}
+.notif-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.notif-x {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--fill);
+  color: var(--label-2);
+  transition: transform 0.16s var(--spring), background 0.16s ease;
+}
+.notif-x:active { transform: scale(0.88); }
 
 /* Constant-height scrollable transactions box in Spending view */
 .spending-txns-box {

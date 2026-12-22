@@ -7,15 +7,16 @@ import {
 } from '../lib/alerts';
 import { isNative } from '../lib/native';
 import { useNav } from '../lib/nav';
-import { IAlert, IBell, ICard, IChecklist, IGift, IPie } from './Icons';
-import { Empty, Group, Sheet, Toggle, toast } from './ui';
+import { IAlert, IBell, ICard, IChecklist, IClose, IGift, IPie } from './Icons';
+import { Empty, Group, Sheet, SwipeRow, Toggle, toast } from './ui';
 
 function alertMeta(a: AppAlert) {
-  if (a.target === 'cards') return { icon: <ICard width={18} />, bg: a.severity === 'bad' ? 'var(--red)' : 'var(--orange)' };
-  if (a.target === 'todos') return { icon: <IChecklist width={18} />, bg: a.severity === 'bad' ? 'var(--red)' : 'var(--orange)' };
-  if (a.target === 'gifts') return { icon: <IGift width={18} />, bg: 'var(--pink)' };
-  if (a.target === 'spends') return { icon: <IPie width={18} />, bg: a.severity === 'bad' ? 'var(--red)' : 'var(--orange)' };
-  return { icon: <IAlert width={18} />, bg: 'var(--tint)' };
+  const tone = a.severity === 'bad' ? 'bad' : a.severity === 'warn' ? 'warn' : 'info';
+  if (a.target === 'cards') return { icon: <ICard width={18} strokeWidth={1.9} />, tone };
+  if (a.target === 'todos') return { icon: <IChecklist width={18} strokeWidth={1.9} />, tone };
+  if (a.target === 'gifts') return { icon: <IGift width={18} strokeWidth={1.9} />, tone: 'gift' as const };
+  if (a.target === 'spends') return { icon: <IPie width={18} strokeWidth={1.9} />, tone };
+  return { icon: <IAlert width={18} strokeWidth={1.9} />, tone };
 }
 
 export function NotificationsSheet({
@@ -23,12 +24,14 @@ export function NotificationsSheet({
   onClose,
   alerts,
   dismissed,
+  onDismiss,
   onDismissAll,
 }: {
   open: boolean;
   onClose: () => void;
   alerts: AppAlert[];
   dismissed: Set<string>;
+  onDismiss: (id: string) => void;
   onDismissAll: () => void;
 }) {
   const nav = useNav();
@@ -68,7 +71,7 @@ export function NotificationsSheet({
         {!isNative && browserNotifsSupported() && (
           <Group footer="Fiscus runs locally with no server, so browser alerts fire when you open or return to the app.">
             <div className="cell">
-              <span className="icon-tile" style={{ background: 'var(--blue)' }}><IBell width={17} /></span>
+              <span className="notif-ic info"><IBell width={18} strokeWidth={1.9} /></span>
               <span className="grow">
                 <div className="t">Browser notifications</div>
                 <div className="st">Due bills, to-dos &amp; budget warnings</div>
@@ -79,18 +82,32 @@ export function NotificationsSheet({
         )}
 
         {active.length > 0 ? (
-          <Group header={`${active.length} active alert${active.length === 1 ? '' : 's'}`}>
+          <Group
+            header={`${active.length} active alert${active.length === 1 ? '' : 's'}`}
+            footer="Swipe left on an alert or tap × to clear it for today."
+          >
             {active.map((a) => {
               const m = alertMeta(a);
               return (
-                <button key={a.id} type="button" className="cell" onClick={() => openAlert(a)}>
-                  <span className="icon-tile" style={{ background: m.bg }}>{m.icon}</span>
-                  <span className="grow">
-                    <div className="t" style={{ fontWeight: 650 }}>{a.title}</div>
-                    <div className="st">{a.subtitle}</div>
-                  </span>
-                  <span className={`notif-dot ${a.severity}`} aria-hidden="true" />
-                </button>
+                <SwipeRow key={a.id} label="Clear" onDelete={() => onDismiss(a.id)}>
+                  <div className="cell notif-row">
+                    <button type="button" className="notif-main" onClick={() => openAlert(a)}>
+                      <span className={`notif-ic ${m.tone}`}>{m.icon}</span>
+                      <span className="grow" style={{ minWidth: 0 }}>
+                        <div className="t ellipsis" style={{ fontWeight: 650 }}>{a.title}</div>
+                        <div className="st ellipsis">{a.subtitle}</div>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="notif-x"
+                      aria-label={`Clear alert: ${a.title}`}
+                      onClick={() => onDismiss(a.id)}
+                    >
+                      <IClose width={14} height={14} strokeWidth={2.3} />
+                    </button>
+                  </div>
+                </SwipeRow>
               );
             })}
           </Group>

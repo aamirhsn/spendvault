@@ -214,14 +214,25 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
           </div>
 
           <div className="sf-live-meta num" aria-live="polite">
-            {useGift && giftSum > 0 && amt > 0 ? (
-              giftDisc > 0 ? (
-                <span className="sf-live-pill save">
-                  Saving {fmt(giftDisc)} · pay {fmt(actualAmt)}
-                </span>
+            {useGift && chosenGifts.length > 0 ? (
+              amt > 0 && giftSum > 0 ? (
+                giftDisc > 0 ? (
+                  <span className="sf-live-pill save">
+                    Saving {fmt(giftDisc)} · pay {fmt(actualAmt)}
+                  </span>
+                ) : (
+                  <span className="sf-live-pill">
+                    −{fmt(giftSum)} gift · {fmt(Math.max(0, remainder))} {ptype === 'giftcard' ? 'left' : payLabel}
+                  </span>
+                )
               ) : (
                 <span className="sf-live-pill">
-                  −{fmt(giftSum)} gift · {fmt(Math.max(0, remainder))} {ptype === 'giftcard' ? 'left' : payLabel}
+                  {chosenGifts.length === 1 ? `${giftName(chosenGifts[0])}` : `${chosenGifts.length} gift cards`}
+                  {(() => {
+                    const maxPct = Math.max(...chosenGifts.map((g) => gcDiscountPct(g)));
+                    return maxPct > 0 ? ` (${maxPct}% off)` : '';
+                  })()}
+                  {amt === 0 ? ' · enter bill' : ' · set gift amount'}
                 </span>
               )
             ) : null}

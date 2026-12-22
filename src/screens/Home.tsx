@@ -78,6 +78,12 @@ export function Home() {
   const alerts = useMemo(() => buildAlerts(data), [data]);
   const unreadCount = useMemo(() => alerts.filter((a) => !dismissedAlerts.has(a.id)).length, [alerts, dismissedAlerts]);
   const hasUrgent = useMemo(() => alerts.some((a) => !dismissedAlerts.has(a.id) && a.severity === 'bad'), [alerts, dismissedAlerts]);
+  const dismissAlert = (id: string) => {
+    const next = new Set(dismissedAlerts);
+    next.add(id);
+    saveDismissedAlerts(next);
+    setDismissedAlerts(next);
+  };
   const dismissAllAlerts = () => {
     const next = new Set([...dismissedAlerts, ...alerts.map((a) => a.id)]);
     saveDismissedAlerts(next);
@@ -318,6 +324,7 @@ export function Home() {
         onClose={() => setNotifsOpen(false)}
         alerts={alerts}
         dismissed={dismissedAlerts}
+        onDismiss={dismissAlert}
         onDismissAll={dismissAllAlerts}
       />
     </div>

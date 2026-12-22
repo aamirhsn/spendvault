@@ -350,14 +350,8 @@ export function Cards() {
                 >
                   {list.map((c, idx) => {
                     const f = finishFor(cardFinishKey(c));
-                    const owed = (c.totalDue ?? 0) + (c.overdue ?? 0);
                     const over = c.overdue ?? 0;
-                    const rightText =
-                      c.kind === 'credit'
-                        ? owed > 0
-                          ? fmt(owed)
-                          : `••${c.last4}`
-                        : `••${c.last4}`;
+                    const rightText = `••${c.last4}`;
                     const depth = list.length - 1 - idx;
                     const scale = 1 - depth * (1 - progress) * 0.022;
                     const inkColor = c.art ? '#fff' : f.ink;
