@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useStore } from '../lib/store';
 import { giftName } from '../lib/categories';
 import { money, parseISO } from '../lib/format';
+import { txnDiscount, txnEffectiveAmount } from '../lib/gc';
 import { Logo, findBrand } from '../lib/logos';
 import type { Transaction } from '../lib/types';
 import { CatIcon, categoryColor } from './CatIcon';
@@ -150,10 +151,13 @@ export function ReceiptSheet({
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts });
 
   const giftTotal = transaction.giftCards.reduce((a, g) => a + g.amount, 0);
+  const discTotal = txnDiscount(transaction, giftCards);
+  const actualPaid = txnEffectiveAmount(transaction, giftCards);
   const giftSummary = transaction.giftCards
     .map((u) => {
       const g = giftCards.find((x) => x.id === u.giftCardId);
-      return `${g ? giftName(g) : 'Gift card'} (${fmt(u.amount)})`;
+      const src = g?.source ? ` via ${g.source}` : '';
+      return `${g ? giftName(g) : 'Gift card'}${src} (${fmt(u.amount)})`;
     })
     .join(', ');
 
@@ -161,8 +165,20 @@ export function ReceiptSheet({
     { label: 'Date', value: <span className="num">{formattedDate}</span> },
     { label: 'Payment method', value: paymentLabel(transaction, cards) },
   ];
+  if (transaction.channel) {
+    rows.push({ label: 'App / channel', value: transaction.channel });
+  }
+  if (discTotal > 0) {
+    rows.push({ label: 'Bill amount', value: <span className="num">{fmt(transaction.amount)}</span> });
+  }
   if (giftTotal > 0) {
     rows.push({ label: 'Gift card applied', value: <span className="rcpt-gift">{giftSummary}</span> });
+  }
+  if (discTotal > 0) {
+    rows.push({
+      label: 'GC discount saved',
+      value: <span className="num" style={{ color: 'var(--green)', fontWeight: 700 }}>−{fmt(discTotal)}</span>,
+    });
   }
   if (m) {
     rows.push({ label: 'Merchant', value: m.name || m.vpa });
@@ -206,7 +222,7 @@ export function ReceiptSheet({
               )}
             </div>
             <div className="rcpt-title">{transaction.description || transaction.category}</div>
-            <div className="rcpt-amt num">{fmt(transaction.amount)}</div>
+            <div className="rcpt-amt num">{fmt(actualPaid)}</div>
             <div className="rcpt-cat-pill">{transaction.category}</div>
             <div className="rcpt-scallop" aria-hidden="true" />
           </div>

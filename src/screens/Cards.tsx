@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNav } from '../lib/nav';
 import { useStore } from '../lib/store';
-import type { CardKind, CardNetwork, PaymentCard, Transaction } from '../lib/types';
+import type { CardKind, CardNetwork, PaymentCard } from '../lib/types';
 import { FINISHES, cardFinishKey, finishFor, suggestFinish } from '../lib/finishes';
 import { cardLength, daysUntil, detectNetwork, digits, groupCardNumber, luhnValid, money, nextDayOfMonth, round2, todayISO } from '../lib/format';
+import { cardCycleSpend } from '../lib/gc';
 import { Logo, fileToDataUrl, hasLogo } from '../lib/logos';
 import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, AddFab } from '../components/ui';
 import { LogoPicker } from '../components/LogoPicker';
@@ -142,24 +143,6 @@ export function CardVisual({ c, reveal, revealMeta }: { c: PaymentCard; reveal?:
       </div>
     </div>
   );
-}
-
-/** Spend charged to this card since its last statement date (current billing cycle). */
-function cycleSpend(c: PaymentCard, txns: Transaction[]) {
-  let from: string;
-  if (c.statementDay) {
-    const t = new Date();
-    const clamp = (y: number, m: number) => Math.min(c.statementDay!, new Date(y, m + 1, 0).getDate());
-    let d = new Date(t.getFullYear(), t.getMonth(), clamp(t.getFullYear(), t.getMonth()));
-    if (d > t) d = new Date(t.getFullYear(), t.getMonth() - 1, clamp(t.getFullYear(), t.getMonth() - 1));
-    d.setDate(d.getDate() + 1);
-    from = todayISO(d);
-  } else {
-    from = todayISO().slice(0, 8) + '01';
-  }
-  return txns
-    .filter((x) => x.payment.type === 'card' && x.payment.cardId === c.id && x.date >= from)
-    .reduce((a, x) => a + x.amount - x.giftCards.reduce((s, g) => s + g.amount, 0), 0);
 }
 
 export function Cards() {
@@ -348,7 +331,7 @@ export function Cards() {
       </div>
 
       {form.open && <CardForm edit={form.edit} onClose={() => setForm({ open: false })} />}
-      {current && <CardDetail c={current} cycle={cycleSpend(current, transactions)} onCopy={() => copyNumber(current)} onRestore={needsLegacyRestore ? restoreLegacy : undefined} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); openForm(current); }} />}
+      {current && <CardDetail c={current} cycle={cardCycleSpend(current, transactions, data.giftCards)} onCopy={() => copyNumber(current)} onRestore={needsLegacyRestore ? restoreLegacy : undefined} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); openForm(current); }} />}
     </div>
   );
 }

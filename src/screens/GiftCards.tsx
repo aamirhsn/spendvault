@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
-import type { GiftCard } from '../lib/types';
+import type { GiftCard, PaymentType } from '../lib/types';
 import { GIFT_BRANDS, giftBackground, giftBrand, giftName } from '../lib/categories';
-import { daysUntil, money, parseISO, prettyDate, round2 } from '../lib/format';
+import { daysUntil, money, parseISO, prettyDate, round2, todayISO } from '../lib/format';
+import { gcDiscountAmt, gcDiscountPct, gcPaid, txnDiscount } from '../lib/gc';
 import { Logo, hasLogo } from '../lib/logos';
 import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, AddFab } from '../components/ui';
 import { useVerify } from '../components/Verify';
 import { LogoPicker } from '../components/LogoPicker';
-import { ICalendar, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, ITag, IWallet } from '../components/Icons';
+import { ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, IStore, ITag, IWallet } from '../components/Icons';
+
+const GC_SOURCES = ['CRED', 'GyFTR', 'Park+', 'Amazon', 'Magicpin', 'Maximize', 'Woohoo', 'Paytm', 'SmartBuy'];
 
 type Filter = 'active' | 'used' | 'archived';
 
@@ -63,16 +66,27 @@ export function VoucherTicket({ g, fmt, onClick }: { g: GiftCard; fmt: (n: numbe
   const expired = d != null && d < 0;
   const exp = expiryLabel(g);
   const pct = g.value > 0 ? Math.min(100, (g.balance / g.value) * 100) : 0;
+  const discPct = gcDiscountPct(g);
   return (
     <button className={`vt${g.balance <= 0 || g.archived || expired ? ' dim' : ''}`} onClick={onClick} aria-label={`${giftName(g)}, ${fmt(g.balance)} left`}>
       <span className="vt-stub" style={{ background: giftBackground(b.color) }}>
         <span className="vt-logo"><MiniLogo brand={g.brand} /></span>
       </span>
       <span className="vt-body">
-        <span className="vt-name">{g.brand}{(g.codeTail || g.code) && <em> ••{g.codeTail || g.code.replace(/[\s-]/g, '').slice(-4)}</em>}</span>
+        <span className="vt-name">
+          {g.brand}
+          {(g.codeTail || g.code) && <em> ••{g.codeTail || g.code.replace(/[\s-]/g, '').slice(-4)}</em>}
+          {g.source && <em> · {g.source}</em>}
+        </span>
         <span className="vt-amt">{fmt(g.balance)}{g.value > 0 && g.value !== g.balance && <small> of {fmt(g.value)}</small>}</span>
         {g.value > 0 && <span className="vt-bar"><i style={{ width: `${pct}%`, background: b.color }} /></span>}
-        {exp && <span className={`vt-exp${expired ? ' bad' : d != null && d <= 30 ? ' hot' : ''}`}>{exp}</span>}
+        {(exp || discPct > 0) && (
+          <span className={`vt-exp${expired ? ' bad' : d != null && d <= 30 ? ' hot' : ''}`}>
+            {exp ?? ''}
+            {exp && discPct > 0 ? ' · ' : ''}
+            {discPct > 0 ? `${discPct}% off` : ''}
+          </span>
+        )}
       </span>
     </button>
   );
@@ -202,6 +216,15 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; 
   const [show, setShow] = useState(false);
   const cur = data.settings.currency;
   const uses = data.transactions.filter((t) => t.giftCards.some((u) => u.giftCardId === g.id));
+  const paid = gcPaid(g);
+  const discAmt = gcDiscountAmt(g);
+  const discPct = gcDiscountPct(g);
+  const boughtCard = g.boughtWith?.type === 'card' ? data.cards.find((c) => c.id === g.boughtWith?.cardId) : undefined;
+  const boughtLabel = g.boughtWith
+    ? g.boughtWith.type === 'card'
+      ? boughtCard ? `${boughtCard.name || boughtCard.bank} ••${boughtCard.last4}` : 'Removed card'
+      : g.boughtWith.type.toUpperCase()
+    : '';
 
   const { requestUnlock } = useStore();
   const ready = async () => (await requestUnlock('Unlock to see gift card codes')) && (await verify());
@@ -234,15 +257,29 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; 
         <Group>
           <NavRow title="Balance" value={<b style={{ color: 'var(--label)' }}>{money(g.balance, cur)}</b>} />
           <NavRow title="Face value" value={money(g.value, cur)} />
+          {discAmt > 0 && <NavRow title="Amount paid" value={money(paid, cur)} />}
+          {discAmt > 0 && <NavRow title="Discount saved" value={<span style={{ color: 'var(--green)', fontWeight: 700 }}>{money(discAmt, cur)} ({discPct}% off)</span>} />}
           <NavRow title="Used" value={money(Math.max(0, g.value - g.balance), cur)} />
           <NavRow title="Expires" value={g.expiry ? parseISO(g.expiry).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never'} />
         </Group>
+        {(g.source || boughtLabel || g.purchaseDate) && (
+          <Group header="Purchase">
+            {g.source && <NavRow title="Bought from" value={g.source} />}
+            {boughtLabel && <NavRow title="Bought with" value={boughtLabel} />}
+            {g.purchaseDate && <NavRow title="Purchased" value={prettyDate(g.purchaseDate)} />}
+          </Group>
+        )}
         {g.notes && <Group header="Notes"><div className="cell" style={{ whiteSpace: 'pre-wrap' }}>{g.notes}</div></Group>}
         {uses.length > 0 && (
           <Group header="Used in">
-            {uses.map((t) => (
-              <NavRow key={t.id} title={t.description || t.category} subtitle={prettyDate(t.date)} value={`−${money(t.giftCards.filter((u) => u.giftCardId === g.id).reduce((a, u) => a + u.amount, 0), cur)}`} onClick={() => { onClose(); nav.editSpend(t); }} />
-            ))}
+            {uses.map((t) => {
+              const usedAmt = t.giftCards.filter((u) => u.giftCardId === g.id).reduce((a, u) => a + u.amount, 0);
+              const tDisc = txnDiscount(t, data.giftCards);
+              const sub = tDisc > 0 ? `${prettyDate(t.date)} · saved ${money(tDisc, cur)}` : prettyDate(t.date);
+              return (
+                <NavRow key={t.id} title={t.description || t.category} subtitle={sub} value={`−${money(usedAmt, cur)}`} onClick={() => { onClose(); nav.editSpend(t); }} />
+              );
+            })}
           </Group>
         )}
         <div className="group">
@@ -266,6 +303,14 @@ function GiftForm({ edit, onClose }: { edit?: GiftCard; onClose: () => void }) {
   const [value, setValue] = useState(edit ? String(edit.value) : '');
   const [balance, setBalance] = useState(edit ? String(edit.balance) : '');
   const [expiry, setExpiry] = useState(edit?.expiry ?? '');
+  const [source, setSource] = useState(edit?.source ?? '');
+  const [paidAmount, setPaidAmount] = useState(edit?.paidAmount != null ? String(edit.paidAmount) : '');
+  const [purchaseDate, setPurchaseDate] = useState(edit?.purchaseDate ?? todayISO());
+  const [boughtKey, setBoughtKey] = useState<string>(() => {
+    const bw = edit?.boughtWith;
+    if (!bw) return '';
+    return bw.type === 'card' && bw.cardId ? `card:${bw.cardId}` : bw.type;
+  });
   const [notes, setNotes] = useState(edit?.notes ?? '');
   const [err, setErr] = useState('');
   const name = brand === 'Other' ? custom.trim() : brand;
@@ -277,13 +322,41 @@ function GiftForm({ edit, onClose }: { edit?: GiftCard; onClose: () => void }) {
   }, [vault, edit, data.giftCards]);
   const clean = (s: string) => s.replace(/[^\d.]/g, '');
 
+  const parsedVal = Number(value) || 0;
+  const parsedPaid = paidAmount === '' ? parsedVal : Number(paidAmount) || 0;
+  const liveDisc = parsedVal > 0 && parsedPaid >= 0 && parsedPaid < parsedVal ? round2(parsedVal - parsedPaid) : 0;
+  const livePct = liveDisc > 0 ? round2((liveDisc / parsedVal) * 100) : 0;
+
+  const parseBoughtWith = (): GiftCard['boughtWith'] => {
+    if (!boughtKey) return undefined;
+    if (boughtKey.startsWith('card:')) return { type: 'card', cardId: boughtKey.slice(5) };
+    return { type: boughtKey as PaymentType };
+  };
+
   const save = async () => {
     const v = Number(value) || 0;
     const b = balance === '' ? v : Number(balance) || 0;
+    const p = paidAmount === '' ? undefined : round2(Number(paidAmount) || 0);
     if (!name) return setErr('Enter the brand name.');
     if (!(v > 0)) return setErr('Enter the gift card value.');
+    if (p != null && p > v + 0.001) return setErr('Amount paid cannot be more than the face value.');
     if ((code.trim() || pin.trim()) && !(await requestUnlock('Unlock to save the code securely'))) return;
-    await saveGiftCard({ id: edit?.id, brand: name, code: code.trim(), pin: pin.trim(), value: round2(v), balance: round2(b), expiry, notes: notes.trim(), archived: edit?.archived ?? false });
+    const boughtWith = parseBoughtWith();
+    await saveGiftCard({
+      id: edit?.id,
+      brand: name,
+      code: code.trim(),
+      pin: pin.trim(),
+      value: round2(v),
+      balance: round2(b),
+      expiry,
+      source: source.trim() || undefined,
+      paidAmount: p != null && Math.abs(p - v) > 0.001 ? p : undefined,
+      purchaseDate: boughtWith || source.trim() || p != null ? purchaseDate : edit?.purchaseDate,
+      boughtWith,
+      notes: notes.trim(),
+      archived: edit?.archived ?? false,
+    });
     toast(edit ? 'Gift card updated' : 'Gift card added');
     onClose();
   };
@@ -310,8 +383,44 @@ function GiftForm({ edit, onClose }: { edit?: GiftCard; onClose: () => void }) {
           <FieldRow icon={<IPie />} tile="#30b0c7" label="Balance"><input inputMode="decimal" placeholder={value || 'Same as value'} value={balance} onChange={(e) => setBalance(clean(e.target.value))} /></FieldRow>
           <FieldRow icon={<ICalendar />} tile="#ff3b30" label="Expires"><input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></FieldRow>
         </Group>
+        <Group
+          header="Purchase details (optional)"
+          footer={
+            liveDisc > 0
+              ? `Saving ${money(liveDisc, data.settings.currency)} (${livePct}% off). Spends using this card count the actual cost paid.`
+              : 'Link the card you used to buy this so your credit card spend & utilisation stay accurate without double-counting.'
+          }
+        >
+          <FieldRow icon={<IStore />} tile="#ff9500" label="Source">
+            <input placeholder="CRED, GyFTR, Park+…" list="gc-sources" value={source} onChange={(e) => setSource(e.target.value)} />
+          </FieldRow>
+          <FieldRow icon={<IWallet />} tile="#10a36b" label={`Paid (${data.settings.currency})`}>
+            <input inputMode="decimal" placeholder={value || 'Same as value'} value={paidAmount} onChange={(e) => setPaidAmount(clean(e.target.value))} />
+          </FieldRow>
+          <FieldRow icon={<ICard />} tile="#007aff" label="Bought with">
+            <select value={boughtKey} onChange={(e) => setBoughtKey(e.target.value)}>
+              <option value="">Not set</option>
+              {data.cards.map((c) => (
+                <option key={c.id} value={`card:${c.id}`}>
+                  {c.name || c.bank} ••{c.last4}
+                </option>
+              ))}
+              <option value="upi">UPI</option>
+              <option value="netbanking">Net banking</option>
+              <option value="wallet">Wallet</option>
+              <option value="cash">Cash</option>
+              <option value="other">Other</option>
+            </select>
+          </FieldRow>
+          <FieldRow icon={<ICalendar />} tile="#5856d6" label="Bought on">
+            <input type="date" value={purchaseDate} max={todayISO()} onChange={(e) => e.target.value && setPurchaseDate(e.target.value)} />
+          </FieldRow>
+          <datalist id="gc-sources">
+            {GC_SOURCES.map((s) => <option key={s} value={s} />)}
+          </datalist>
+        </Group>
         <Group>
-          <FieldRow icon={<IEdit />} tile="#5856d6" label="Notes"><input placeholder="Where it came from, terms…" value={notes} onChange={(e) => setNotes(e.target.value)} /></FieldRow>
+          <FieldRow icon={<IEdit />} tile="#5856d6" label="Notes"><input placeholder="Terms, cashback note…" value={notes} onChange={(e) => setNotes(e.target.value)} /></FieldRow>
         </Group>
         {err && <div className="group-f bad" style={{ marginTop: -10 }}>{err}</div>}
       </div>

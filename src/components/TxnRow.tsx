@@ -1,4 +1,5 @@
 import { money, prettyDate } from '../lib/format';
+import { txnDiscount, txnEffectiveAmount } from '../lib/gc';
 import { Logo, findBrand } from '../lib/logos';
 import type { Merchant, PaymentCard, Settings, Transaction } from '../lib/types';
 import { CatIcon } from './CatIcon';
@@ -44,8 +45,14 @@ export function TxnRow({
   showDate?: boolean;
   highlighted?: boolean;
 }) {
+  const { data } = useStore();
   const gift = t.giftCards.reduce((a, g) => a + g.amount, 0);
-  const sub = showDate ? `${t.category} · ${prettyDate(t.date)}` : t.category;
+  const disc = txnDiscount(t, data.giftCards);
+  const displayAmt = txnEffectiveAmount(t, data.giftCards);
+  const subParts = [t.category];
+  if (t.channel) subParts.push(`via ${t.channel}`);
+  if (showDate) subParts.push(prettyDate(t.date));
+  const sub = subParts.join(' · ');
   const row = (
     <button className={`cell txn-btn ${highlighted ? 'txn-flash' : ''}`} style={{ ['--inset' as string]: '68px' }} onClick={onClick}>
       <span className="txn-ic-wrap">
@@ -61,8 +68,11 @@ export function TxnRow({
         <div className="st ellipsis">{sub}</div>
       </span>
       <span className="amt-col">
-        <div className="a neg">−{money(t.amount, settings.currency, { hide: settings.hideAmounts })}</div>
-        <div className="b ellipsis" style={{ maxWidth: 140 }}>{gift > 0 ? '🎁 ' : ''}{paymentLabel(t, cards)}</div>
+        <div className="a neg">−{money(displayAmt, settings.currency, { hide: settings.hideAmounts })}</div>
+        <div className="b ellipsis" style={{ maxWidth: 140 }}>
+          {disc > 0 ? `Saved ${money(disc, settings.currency, { hide: settings.hideAmounts, decimals: false })} · ` : ''}
+          {gift > 0 ? '🎁 ' : ''}{paymentLabel(t, cards)}
+        </div>
       </span>
     </button>
   );

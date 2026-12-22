@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { CATEGORIES, isCustomCategory } from '../lib/categories';
 import { addMonths, money, monthKey, monthLabel, prettyDate, todayISO } from '../lib/format';
+import { txnEffectiveAmount } from '../lib/gc';
 import { useDeleteSpend, TxnRow, paymentLabel } from '../components/TxnRow';
 import { IBack, IChevron, IMessage, ISearch } from '../components/Icons';
 import { Empty, CBtn } from '../components/ui';
@@ -11,7 +12,7 @@ export function Spends() {
   const { data } = useStore();
   const nav = useNav();
   const delSpend = useDeleteSpend();
-  const { transactions, cards, settings } = data;
+  const { transactions, cards, giftCards, settings } = data;
   const [month, setMonth] = useState<string | 'all'>(monthKey(todayISO()));
   const [cat, setCat] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -22,9 +23,21 @@ export function Spends() {
       (t) =>
         (month === 'all' || monthKey(t.date) === month) &&
         (!cat || t.category === cat) &&
-        (!s || [t.description, t.notes, t.category, paymentLabel(t, cards), String(t.amount)].some((x) => x.toLowerCase().includes(s))),
+        (!s || [
+          t.description,
+          t.notes,
+          t.channel ?? '',
+          t.category,
+          paymentLabel(t, cards),
+          String(t.amount),
+          String(txnEffectiveAmount(t, giftCards)),
+          ...t.giftCards.map((u) => {
+            const g = giftCards.find((x) => x.id === u.giftCardId);
+            return g ? `${g.brand} ${g.source ?? ''}` : '';
+          }),
+        ].some((x) => x.toLowerCase().includes(s))),
     );
-  }, [transactions, cards, month, cat, q]);
+  }, [transactions, cards, giftCards, month, cat, q]);
 
   const groups = useMemo(() => {
     const m = new Map<string, typeof filtered>();
@@ -32,7 +45,7 @@ export function Spends() {
     return [...m.entries()];
   }, [filtered]);
 
-  const total = filtered.reduce((a, t) => a + t.amount, 0);
+  const total = filtered.reduce((a, t) => a + txnEffectiveAmount(t, giftCards), 0);
   const usedCats = new Set(transactions.map((t) => t.category));
   const fmt = (n: number) => money(n, settings.currency, { hide: settings.hideAmounts });
 
@@ -112,7 +125,7 @@ export function Spends() {
                 <section key={date}>
                   <div className="date-h">
                     <span>{prettyDate(date)}</span>
-                    <span className="num">{fmt(list.reduce((a, t) => a + t.amount, 0))}</span>
+                    <span className="num">{fmt(list.reduce((a, t) => a + txnEffectiveAmount(t, giftCards), 0))}</span>
                   </div>
                   <div className="group recent-group">
                     {list.map((t) => (

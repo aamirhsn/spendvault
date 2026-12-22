@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { daysUntil, money, monthKey, monthLabel, nextDayOfMonth, parseISO, todayISO } from '../lib/format';
+import { cardCycleSpend, cardMonthSpend, txnEffectiveAmount } from '../lib/gc';
 import { Logo, findBrand, hasLogo } from '../lib/logos';
 import { IBack, IChevron } from './Icons';
 import { CategoryIllustration } from './ReceiptSheet';
@@ -25,7 +26,7 @@ export function SpendingViewSheet({
 }) {
   const { data } = useStore();
   const nav = useNav();
-  const { transactions: txns, cards, settings, merchants } = data;
+  const { transactions: txns, cards, giftCards, settings, merchants } = data;
   const cur = settings.currency;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, cur, { hide, decimals: false });
@@ -37,10 +38,10 @@ export function SpendingViewSheet({
   const monthStats = useMemo(() => {
     let month = 0;
     for (const t of txns) {
-      if (monthKey(t.date) === selectedMonth) month += t.amount;
+      if (monthKey(t.date) === selectedMonth) month += txnEffectiveAmount(t, giftCards);
     }
     return { month };
-  }, [txns, selectedMonth]);
+  }, [txns, giftCards, selectedMonth]);
 
   const weekDays = useMemo(() => {
     const end = addDaysISO(today, weekOffset * 7);
@@ -48,7 +49,7 @@ export function SpendingViewSheet({
       const iso = addDaysISO(end, i - 6);
       const d = parseISO(iso);
       const list = txns.filter((t) => t.date === iso);
-      const total = list.reduce((a, t) => a + t.amount, 0);
+      const total = list.reduce((a, t) => a + txnEffectiveAmount(t, giftCards), 0);
       return {
         iso,
         wd: d.toLocaleDateString(undefined, { weekday: 'narrow' }),
@@ -57,14 +58,14 @@ export function SpendingViewSheet({
         list,
       };
     });
-  }, [txns, today, weekOffset]);
+  }, [txns, giftCards, today, weekOffset]);
 
   const activeDay = weekDays.find((d) => d.iso === selDay) ?? weekDays[weekDays.length - 1];
   const maxDay = Math.max(...weekDays.map((d) => d.total), 1);
   const topDayCat = useMemo(() => {
     if (!activeDay.list.length) return 'Food & Dining';
-    return [...activeDay.list].sort((a, b) => b.amount - a.amount)[0].category;
-  }, [activeDay]);
+    return [...activeDay.list].sort((a, b) => txnEffectiveAmount(b, giftCards) - txnEffectiveAmount(a, giftCards))[0].category;
+  }, [activeDay, giftCards]);
 
   const weekRangeLabel = `${parseISO(weekDays[0].iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} — ${parseISO(weekDays[6].iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
   const activeDayHeading =
@@ -218,19 +219,15 @@ export function CardDuesViewSheet({ open, onClose }: { open: boolean; onClose: (
         const owed = (c.totalDue ?? 0) + over;
         const cycleFrom = cycleStartISO(c.statementDay);
         const paidThisCycle = !!c.lastPaid && c.lastPaid >= cycleFrom;
-        const cycleSpends = txns
-          .filter((t) => t.payment.type === 'card' && t.payment.cardId === c.id && t.date >= cycleFrom)
-          .reduce((a, t) => a + Math.max(0, t.amount - t.giftCards.reduce((s, g) => s + g.amount, 0)), 0);
+        const cycleSpends = cardCycleSpend(c, txns, data.giftCards);
         const used = (paidThisCycle ? 0 : owed) + cycleSpends;
         const limit = c.creditLimit ?? 0;
         const utilPct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-        const monthTotal = txns
-          .filter((t) => t.payment.type === 'card' && t.payment.cardId === c.id && monthKey(t.date) === curMonth)
-          .reduce((a, t) => a + t.amount, 0);
+        const monthTotal = cardMonthSpend(c.id, curMonth, txns, data.giftCards);
         const shortName = (c.name || c.bank).split(/\s+/)[0].slice(0, 8);
         return { c, due, stmt, days, owed, over, used, limit, utilPct, monthTotal, shortName };
       }),
-    [credit, txns, curMonth],
+    [credit, txns, data.giftCards, curMonth],
   );
 
   const anyDues = cardModels.some((m) => m.owed > 0);

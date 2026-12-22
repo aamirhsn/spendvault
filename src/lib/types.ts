@@ -15,6 +15,7 @@ export interface Transaction {
   category: string;
   payment: { type: PaymentType; cardId?: ID };
   giftCards: GiftCardUse[]; // portion paid with gift cards (deducted from their balances)
+  channel?: string; // optional app/channel used to pay (e.g. District, Zomato)
   merchantId?: ID;
   notes: string;
   createdAt: number;
@@ -59,6 +60,10 @@ export interface GiftCard {
   value: number; // original face value
   balance: number; // current balance (auto-adjusted by spends)
   expiry: string; // YYYY-MM-DD or ''
+  source?: string; // where bought, e.g. CRED, GyFTR, Park+, Amazon
+  paidAmount?: number; // actual amount paid (if discounted, < value)
+  purchaseDate?: string; // YYYY-MM-DD bought
+  boughtWith?: { type: PaymentType; cardId?: ID }; // card/method used to buy the gift card
   notes: string;
   archived: boolean;
   createdAt: number;

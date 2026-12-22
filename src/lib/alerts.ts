@@ -1,5 +1,6 @@
 import type { VaultData } from './types';
 import { daysUntil, money, monthKey, nextDayOfMonth, parseISO, todayISO } from './format';
+import { cardCycleSpend, cycleStartISO, txnEffectiveAmount } from './gc';
 
 export type AlertSeverity = 'bad' | 'warn' | 'info';
 export type AlertTarget = 'cards' | 'gifts' | 'todos' | 'spends' | 'home';
@@ -14,16 +15,6 @@ export interface AppAlert {
 
 const DISMISS_KEY = 'fx-alerts-dismissed';
 const BROWSER_NOTIF_KEY = 'fx-browser-notifs';
-
-function cycleStartISO(statementDay?: number) {
-  const now = new Date();
-  if (!statementDay) return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-  const clamp = (y: number, m: number) => Math.min(statementDay, new Date(y, m + 1, 0).getDate());
-  let d = new Date(now.getFullYear(), now.getMonth(), clamp(now.getFullYear(), now.getMonth()));
-  if (d > now) d = new Date(now.getFullYear(), now.getMonth() - 1, clamp(now.getFullYear(), now.getMonth() - 1));
-  d.setDate(d.getDate() + 1);
-  return todayISO(d);
-}
 
 /** Build live, prioritized local alerts across cards, utilisation, to-dos, gift cards & budget. */
 export function buildAlerts(data: VaultData): AppAlert[] {
@@ -65,9 +56,7 @@ export function buildAlerts(data: VaultData): AppAlert[] {
     if (c.creditLimit && c.creditLimit > 0) {
       const from = cycleStartISO(c.statementDay);
       const paid = !!c.lastPaid && c.lastPaid >= from;
-      const cycleSpend = txns
-        .filter((t) => t.payment.type === 'card' && t.payment.cardId === c.id && t.date >= from)
-        .reduce((a, t) => a + Math.max(0, t.amount - t.giftCards.reduce((s, g) => s + g.amount, 0)), 0);
+      const cycleSpend = cardCycleSpend(c, txns, giftCards);
       const used = (paid ? 0 : owed) + cycleSpend;
       const pct = Math.round((used / c.creditLimit) * 100);
       if (pct >= 30) {
@@ -122,7 +111,7 @@ export function buildAlerts(data: VaultData): AppAlert[] {
   const catSum = Object.values(settings.categoryBudgets ?? {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
   const limit = settings.monthlyBudget || catSum;
   if (limit > 0) {
-    const spent = txns.filter((t) => monthKey(t.date) === curMonth).reduce((a, t) => a + t.amount, 0);
+    const spent = txns.filter((t) => monthKey(t.date) === curMonth).reduce((a, t) => a + txnEffectiveAmount(t, giftCards), 0);
     const pct = Math.round((spent / limit) * 100);
     if (pct >= 80) {
       list.push({

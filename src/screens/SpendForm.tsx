@@ -4,6 +4,7 @@ import type { SpendDraft } from '../lib/nav';
 import type { GiftCardUse, PaymentType, Transaction } from '../lib/types';
 import { CATEGORIES, giftName, isCustomCategory } from '../lib/categories';
 import { money, parseISO, prettyDate, round2, todayISO } from '../lib/format';
+import { gcDiscountPct, gcEffectiveRatio } from '../lib/gc';
 import { categoryForMcc } from '../lib/mcc';
 import { CBtn, FieldRow, Group, NavRow, Sheet, Toggle, toast } from '../components/ui';
 import { PAYMENT_LABELS } from '../components/TxnRow';
@@ -31,6 +32,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   const [ptype, setPtype] = useState<PaymentType>(init.payment?.type ?? (cards.length ? 'card' : 'upi'));
   const [cardId, setCardId] = useState(init.payment?.cardId ?? cards[0]?.id ?? '');
   const [merchantId, setMerchantId] = useState(init.merchantId ?? '');
+  const [channel, setChannel] = useState(init.channel ?? '');
   const [useGift, setUseGift] = useState((init.giftCards?.length ?? 0) > 0);
   const [gifts, setGifts] = useState<Record<string, string>>(() =>
     Object.fromEntries((init.giftCards ?? []).map((g) => [g.giftCardId, g.amount ? String(g.amount) : ''])),
@@ -69,6 +71,15 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
     ? Object.entries(gifts).map(([giftCardId, v]) => ({ giftCardId, amount: round2(Number(v) || 0) })).filter((u) => u.amount > 0)
     : [];
   const giftSum = round2(giftUses.reduce((a, u) => a + u.amount, 0));
+  const giftDisc = round2(
+    giftUses.reduce((a, u) => {
+      const g = giftCards.find((x) => x.id === u.giftCardId);
+      if (!g) return a;
+      const ratio = gcEffectiveRatio(g);
+      return ratio < 1 ? a + u.amount * (1 - ratio) : a;
+    }, 0),
+  );
+  const actualAmt = round2(Math.max(0, amt - giftDisc));
   const remainder = round2(amt - giftSum);
 
   const pickMerchant = (id: string) => {
@@ -106,6 +117,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       category,
       payment: ptype === 'card' ? { type: 'card', cardId } : { type: ptype },
       giftCards: giftUses,
+      channel: channel.trim() || undefined,
       merchantId: merchantId || undefined,
       notes: edit?.notes ?? '',
     });
@@ -117,7 +129,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   const selCard = cards.find((c) => c.id === cardId);
   const merchant = merchants.find((m) => m.id === merchantId);
   const fmt = (n: number) => money(n, settings.currency);
-  const [picker, setPicker] = useState<null | 'category' | 'other' | 'pay' | 'date' | 'merchant' | 'gift'>(null);
+  const [picker, setPicker] = useState<null | 'category' | 'other' | 'pay' | 'date' | 'merchant' | 'gift' | 'channel'>(null);
   const [otherName, setOtherName] = useState('');
   const usedCustom = useMemo(() => [...new Set(data.transactions.map((t) => t.category).filter(isCustomCategory))].slice(0, 12), [data.transactions]);
   const [armDelete, setArmDelete] = useState(false);
@@ -243,6 +255,11 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
               </span>
             </button>
           )}
+
+          <button type="button" className={`sf-pill ${channel.trim() ? 'on' : 'ghost'}`} onClick={() => setPicker('channel')}>
+            <span className="sf-pill-ic"><IStore width={15} /></span>
+            <span className="ellipsis">{channel.trim() || 'App / channel'}</span>
+          </button>
         </div>
 
         {/* Modern Tactile Number Pad */}
@@ -267,8 +284,12 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
 
         <button type="button" className="sf-save" onClick={save}>
           <ICheck strokeWidth={2.6} width={20} />
-          <span>{edit ? 'Save changes' : amt > 0 ? `Add ${fmt(amt)}` : 'Add spend'}</span>
-          {useGift && giftSum > 0 && <em className="sf-save-sub">−{fmt(giftSum)} gift</em>}
+          <span>{edit ? 'Save changes' : amt > 0 ? `Add ${fmt(giftDisc > 0 ? actualAmt : amt)}` : 'Add spend'}</span>
+          {useGift && giftSum > 0 && (
+            <em className="sf-save-sub">
+              {giftDisc > 0 ? `Bill ${fmt(amt)} · saved ${fmt(giftDisc)}` : `−${fmt(giftSum)} gift`}
+            </em>
+          )}
         </button>
       </div>
 
@@ -382,21 +403,53 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       {picker === 'gift' && (
         <Sheet open onClose={() => setPicker(null)} title="Gift cards" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={() => setPicker(null)} />}>
           <div className="stack-lg">
-            <Group footer={giftSum > 0 ? `${fmt(giftSum)} from gift cards · ${fmt(Math.max(0, remainder))} ${ptype === 'giftcard' ? 'remaining' : `charged to ${PAYMENT_LABELS[ptype].toLowerCase()}`}` : 'Balances are deducted automatically.'}>
+            <Group footer={giftSum > 0 ? `${fmt(giftSum)} from gift cards${giftDisc > 0 ? ` (saved ${fmt(giftDisc)} · actual cost ${fmt(actualAmt)})` : ''} · ${fmt(Math.max(0, remainder))} ${ptype === 'giftcard' ? 'remaining' : `charged to ${PAYMENT_LABELS[ptype].toLowerCase()}`}` : 'Balances are deducted automatically.'}>
               <div className="cell"><span className="grow">Use gift cards</span><Toggle on={useGift} onChange={setUseGift} label="Use gift cards" /></div>
               {useGift && giftOptions.length === 0 && <div className="cell st">No gift cards with balance.</div>}
-              {useGift && giftOptions.map(({ g, available }) => (
+              {useGift && giftOptions.map(({ g, available }) => {
+                const dp = gcDiscountPct(g);
+                return (
                 <div className="cell" key={g.id}>
                   <LogoTile brand={g.brand} size={30} />
                   <span className="grow">
                     <div className="t ellipsis" style={{ fontSize: 15, fontWeight: gifts[g.id] ? 600 : 400 }}>{giftName(g)}</div>
-                    <div className="st" style={{ fontSize: 13 }}>{fmt(available)} left{g.expiry ? ` · exp ${parseISO(g.expiry).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })}` : ''}</div>
+                    <div className="st" style={{ fontSize: 13 }}>
+                      {fmt(available)} left
+                      {dp > 0 ? ` · ${dp}% off` : ''}
+                      {g.source ? ` · ${g.source}` : ''}
+                      {g.expiry ? ` · exp ${parseISO(g.expiry).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })}` : ''}
+                    </div>
                   </span>
                   <input inputMode="decimal" placeholder="0" style={{ maxWidth: 90 }} value={gifts[g.id] ?? ''} onChange={(e) => { setAutoGift((a) => { const n = new Set(a); n.delete(g.id); return n; }); setGifts((s) => ({ ...s, [g.id]: e.target.value.replace(/[^\d.]/g, '') })); }} aria-label={`Amount from ${giftName(g)}`} />
                   <button type="button" className="textbtn" style={{ fontSize: 15 }} onClick={() => { setAutoGift((a) => { const n = new Set(a); n.delete(g.id); return n; }); fill(g.id); }}>Max</button>
                 </div>
-              ))}
+                );
+              })}
             </Group>
+          </div>
+        </Sheet>
+      )}
+
+      {picker === 'channel' && (
+        <Sheet open onClose={() => setPicker(null)} title="App / channel" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={() => setPicker(null)} />}>
+          <div className="stack-lg">
+            <Group footer="Optional — e.g. District, Zomato, or Swiggy Dineout when paying an offline place through an app.">
+              <FieldRow icon={<IStore />} tile="#5856d6" label="Channel">
+                <input autoFocus placeholder="e.g. District" maxLength={40} value={channel} onChange={(e) => setChannel(e.target.value)} enterKeyHint="done" />
+              </FieldRow>
+            </Group>
+            <div className="choice-row" style={{ flexWrap: 'wrap', margin: 0, padding: 0 }}>
+              {['District', 'Zomato', 'Swiggy Dineout', 'EazyDiner', 'Swiggy', 'Blinkit', 'Zepto', 'Amazon', 'Flipkart', 'Myntra', 'Uber'].map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  className={`cchip ${channel === ch ? 'on' : ''}`}
+                  onClick={() => { setChannel(channel === ch ? '' : ch); setPicker(null); }}
+                >
+                  {ch}
+                </button>
+              ))}
+            </div>
           </div>
         </Sheet>
       )}

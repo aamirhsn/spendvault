@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { CATEGORIES } from '../lib/categories';
 import { money, monthKey, monthLabel } from '../lib/format';
+import { txnEffectiveAmount } from '../lib/gc';
 import { fixedCats } from './Budgets';
 import { categoryColor } from './CatIcon';
 import { IChevron } from './Icons';
@@ -42,7 +43,7 @@ function niceSliderMax(current: number, monthlyBudget: number) {
 /** Monthly-split style category budget list with a slide-over tick-bar slider editor. */
 export function CategoryBudgetsCard({ selectedMonth }: { selectedMonth: string }) {
   const { data, updateSettings } = useStore();
-  const { transactions: txns, settings } = data;
+  const { transactions: txns, giftCards, settings } = data;
   const cur = settings.currency;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, cur, { hide, decimals: false });
@@ -58,12 +59,13 @@ export function CategoryBudgetsCard({ selectedMonth }: { selectedMonth: string }
     const byCat = new Map<string, number>();
     for (const t of txns) {
       if (monthKey(t.date) === selectedMonth) {
-        month += t.amount;
-        byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
+        const eff = txnEffectiveAmount(t, giftCards);
+        month += eff;
+        byCat.set(t.category, (byCat.get(t.category) ?? 0) + eff);
       }
     }
     return { month, byCat };
-  }, [txns, selectedMonth]);
+  }, [txns, giftCards, selectedMonth]);
 
   const catBudgets = settings.categoryBudgets ?? {};
   const sumCats = Object.values(catBudgets).reduce((a, v) => a + (v || 0), 0);

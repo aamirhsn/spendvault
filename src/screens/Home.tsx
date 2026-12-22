@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, todayISO } from '../lib/format';
+import { cardCycleSpend, txnEffectiveAmount } from '../lib/gc';
 import { Bars, type Point } from '../components/Charts';
 import { BudgetsSheet, budgetColor, fixedCats } from '../components/Budgets';
 import { CategoryBudgetsCard } from '../components/CategoryBudgetsCard';
@@ -13,22 +14,6 @@ import { sortTodos } from '../components/Todos';
 import { buildAlerts, loadDismissedAlerts, saveDismissedAlerts } from '../lib/alerts';
 import { IBell, IChecklist, IChevron, IEdit, IMessage, IScan, ISettings } from '../components/Icons';
 import { CBtn } from '../components/ui';
-
-function cycleSpend(
-  c: { id: string; statementDay?: number },
-  txns: { date: string; amount: number; payment: { type: string; cardId?: string }; giftCards: { amount: number }[] }[],
-) {
-  const now = new Date();
-  const sd = c.statementDay;
-  let from = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-  if (sd) {
-    const start = now.getDate() > sd ? new Date(now.getFullYear(), now.getMonth(), sd + 1) : new Date(now.getFullYear(), now.getMonth() - 1, sd + 1);
-    from = todayISO(start);
-  }
-  return txns
-    .filter((x) => x.payment.type === 'card' && x.payment.cardId === c.id && x.date >= from)
-    .reduce((a, x) => a + x.amount - x.giftCards.reduce((s, g) => s + g.amount, 0), 0);
-}
 
 /** Smooth polyline points for the 6-month Spending sparkline card. */
 function buildSparkPoints(values: number[], width = 132, height = 38) {
@@ -75,7 +60,7 @@ function FiscusLogo() {
 export function Home() {
   const { data } = useStore();
   const nav = useNav();
-  const { transactions: txns, cards, settings, merchants } = data;
+  const { transactions: txns, cards, giftCards, settings, merchants } = data;
   const cur = settings.currency;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, cur, { hide, decimals: false });
@@ -108,22 +93,26 @@ export function Home() {
     const byCat = new Map<string, number>();
     for (const t of txns) {
       if (monthKey(t.date) === selectedMonth) {
-        month += t.amount;
+        const eff = txnEffectiveAmount(t, giftCards);
+        month += eff;
         count++;
-        byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
+        byCat.set(t.category, (byCat.get(t.category) ?? 0) + eff);
       }
     }
     return { month, count, byCat };
-  }, [txns, selectedMonth]);
+  }, [txns, giftCards, selectedMonth]);
 
   const monthly = useMemo<Point[]>(() => {
     const totals = new Map<string, number>();
-    for (const t of txns) totals.set(monthKey(t.date), (totals.get(monthKey(t.date)) ?? 0) + t.amount);
+    for (const t of txns) {
+      const k = monthKey(t.date);
+      totals.set(k, (totals.get(k) ?? 0) + txnEffectiveAmount(t, giftCards));
+    }
     return Array.from({ length: 6 }, (_, i) => {
       const k = addMonths(selectedMonth, i - 5);
       return { label: monthLabel(k), tick: monthLabel(k, true), value: totals.get(k) ?? 0 };
     });
-  }, [txns, selectedMonth]);
+  }, [txns, giftCards, selectedMonth]);
 
   const spark = useMemo(() => buildSparkPoints(monthly.map((m) => m.value)), [monthly]);
 
@@ -151,7 +140,7 @@ export function Home() {
     const outstanding = credit.reduce((a, c) => a + (c.totalDue ?? 0) + (c.overdue ?? 0), 0);
     const overdue = credit.reduce((a, c) => a + (c.overdue ?? 0), 0);
     const limit = credit.reduce((a, c) => a + (c.creditLimit ?? 0), 0);
-    const cycle = credit.reduce((a, c) => a + cycleSpend(c, txns), 0);
+    const cycle = credit.reduce((a, c) => a + cardCycleSpend(c, txns, giftCards), 0);
     const util = limit > 0 ? Math.min(100, Math.round(((outstanding + cycle) / limit) * 100)) : 0;
     const nextDue = credit
       .filter((c) => c.dueDay && ((c.totalDue ?? 0) > 0 || (c.overdue ?? 0) > 0))
@@ -167,7 +156,7 @@ export function Home() {
     }
     return { count: credit.length, outstanding, limit, util, sub };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cards, txns, hide, cur]);
+  }, [cards, txns, giftCards, hide, cur]);
 
   const todayFormatted = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const remaining = limitTotal - monthStats.month;
@@ -202,6 +191,7 @@ export function Home() {
         <div className="anim-rise d1">
           <MonthCal
             txns={txns}
+            giftCards={giftCards}
             isFixed={(c) => fixed.has(c)}
             limit={varLimit}
             fmt={fmt}

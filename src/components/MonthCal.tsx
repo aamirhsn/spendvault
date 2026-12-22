@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { Transaction } from '../lib/types';
+import type { GiftCard, Transaction } from '../lib/types';
 import { parseISO, todayISO } from '../lib/format';
+import { txnEffectiveAmount } from '../lib/gc';
 
 type Fmt = (n: number) => string;
 
@@ -12,6 +13,7 @@ const levelOf = (r: number) => (r <= 0 ? 0 : r <= 0.5 ? 1 : r <= 1 ? 2 : r <= 1.
 
 export function MonthCal(p: {
   txns: Transaction[];
+  giftCards?: GiftCard[];
   isFixed: (category: string) => boolean;
   limit: number;
   fmt: Fmt;
@@ -30,19 +32,21 @@ export function MonthCal(p: {
     const recent: number[] = [];
     const from60 = todayISO(new Date(y, m, dom - 60));
     const recentDaily = new Map<string, number>();
+    const gcs = p.giftCards ?? [];
     for (const t of p.txns) {
       if (p.isFixed(t.category)) continue;
+      const amt = txnEffectiveAmount(t, gcs);
       if (t.date.startsWith(monthKey)) {
-        daily.set(t.date, (daily.get(t.date) ?? 0) + t.amount);
+        daily.set(t.date, (daily.get(t.date) ?? 0) + amt);
       }
-      if (t.date >= from60 && t.date <= today) recentDaily.set(t.date, (recentDaily.get(t.date) ?? 0) + t.amount);
+      if (t.date >= from60 && t.date <= today) recentDaily.set(t.date, (recentDaily.get(t.date) ?? 0) + amt);
     }
     for (const v of recentDaily.values()) if (v > 0) recent.push(v);
     recent.sort((a, b) => a - b);
     const scale = p.limit > 0 ? p.limit / dim : recent[Math.floor(recent.length / 2)] ?? 0;
     return { daily, scale };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.txns, p.limit, monthKey, today]);
+  }, [p.txns, p.giftCards, p.limit, monthKey, today]);
 
   const lead = (new Date(y, m, 1).getDay() + 6) % 7; // Monday-first
   const cells: (number | null)[] = [...Array(lead).fill(null), ...Array.from({ length: dim }, (_, i) => i + 1)];
