@@ -400,7 +400,16 @@ button.cell:active, a.cell:active { background: var(--fill); }
 .toast { position: fixed; left: 50%; top: calc(var(--safe-t) + 12px); transform: translateX(-50%); z-index: 200; padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 600; animation: toastIn .35s var(--ease); max-width: calc(100% - 32px); }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
-@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: .01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+  }
+  .wp-slip { transform: none !important; }
+  .sf-amt-tick { animation: none !important; }
+}
 
 .err { font-size: 14px; color: var(--red); padding-left: 4px; }
 .warn-text { font-size: 14px; color: var(--orange); }
@@ -3156,6 +3165,51 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   transition: transform 0.18s var(--spring), filter 0.18s ease;
 }
 .sf-save:active { transform: scale(0.975); filter: brightness(0.96); }
+.sf-key, .sf-pill, .sf-save, .sf-cat-pill { touch-action: manipulation; }
+.sf-amt-tick {
+  display: inline-block;
+  animation: sf-tick 0.14s var(--ease);
+}
+@keyframes sf-tick {
+  0% { transform: scale(0.96); opacity: 0.72; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.sf-live-meta {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -6px;
+}
+.sf-live-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--label-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.sf-live-pill.save {
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: #0b7a4c;
+}
+:root[data-theme='dark'] .sf-live-pill.save {
+  color: #6ee7b7;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .sf-save-sub {
   font-style: normal;
   font-size: 12.5px;
@@ -3671,7 +3725,16 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   position: relative;
   z-index: 1;
 }
+.wp-pouch.dragging .wp-slip {
+  transition: none !important;
+  cursor: grabbing;
+}
+.wp-slip:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
 .wp-slip {
+  transform-origin: center bottom;
   position: relative;
   width: 100%;
   height: 104px;
@@ -3684,7 +3747,7 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   flex-direction: column;
   justify-content: flex-start;
   box-shadow: 0 -4px 14px -6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: transform 0.24s var(--spring), margin-top 0.28s var(--ease);
+  transition: transform 0.32s var(--spring), margin-top 0.32s var(--spring);
 }
 .wp-slip.dark { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.32); }
 .wp-slip.light { text-shadow: none; box-shadow: 0 -4px 14px -6px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.72), inset 0 0 0 0.5px rgba(15, 23, 42, 0.12); }

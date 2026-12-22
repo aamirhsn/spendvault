@@ -32,18 +32,31 @@ export function CBtn({ icon, label, onClick, variant, size, type = 'button', dis
 export const SaveBtn = ({ onClick, label = 'Save' }: { onClick: () => void; label?: string }) => <CBtn icon={<ICheck strokeWidth={2.6} />} label={label} variant="primary" onClick={onClick} />;
 export const EditBtn = ({ onClick }: { onClick: () => void }) => <CBtn icon={<IEdit />} label="Edit" variant="tinted" onClick={onClick} />;
 
+const sheetStack: symbol[] = [];
+
 /** Modal sheet: ✕ on the left, title centre, actions (✓ / ✎) on the right. */
 export function Sheet({ open, onClose, title, children, actions, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; actions?: ReactNode; cancelLabel?: string; footer?: ReactNode }) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const token = Symbol('sheet');
+    sheetStack.push(token);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && sheetStack[sheetStack.length - 1] === token) {
+        e.stopPropagation();
+        onCloseRef.current();
+      }
+    };
     window.addEventListener('keydown', onKey);
     lockScroll();
     return () => {
+      const idx = sheetStack.lastIndexOf(token);
+      if (idx >= 0) sheetStack.splice(idx, 1);
       window.removeEventListener('keydown', onKey);
       unlockScroll();
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <>

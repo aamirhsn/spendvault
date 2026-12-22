@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import type { SpendDraft } from '../lib/nav';
 import type { GiftCardUse, PaymentType, Transaction } from '../lib/types';
@@ -130,6 +130,17 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   const merchant = merchants.find((m) => m.id === merchantId);
   const fmt = (n: number) => money(n, settings.currency);
   const [picker, setPicker] = useState<null | 'category' | 'other' | 'pay' | 'date' | 'merchant' | 'gift' | 'channel'>(null);
+  const pickerOpenerRef = useRef<HTMLElement | null>(null);
+  const [amtTick, setAmtTick] = useState(0);
+  const openPicker = (next: 'category' | 'other' | 'pay' | 'date' | 'merchant' | 'gift' | 'channel', el?: HTMLElement | null) => {
+    pickerOpenerRef.current = el ?? (document.activeElement as HTMLElement | null);
+    setPicker(next);
+  };
+  const closePicker = () => {
+    setPicker(null);
+    const opener = pickerOpenerRef.current;
+    if (opener) requestAnimationFrame(() => opener.focus());
+  };
   const [otherName, setOtherName] = useState('');
   const usedCustom = useMemo(() => [...new Set(data.transactions.map((t) => t.category).filter(isCustomCategory))].slice(0, 12), [data.transactions]);
   const [armDelete, setArmDelete] = useState(false);
@@ -137,6 +148,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
 
   const press = useCallback((k: string) => {
     setError('');
+    setAmtTick((n) => n + 1);
     setAmount((cur) => {
       if (k === 'del') return cur.slice(0, -1);
       if (k === '.') return cur.includes('.') ? cur : (cur || '0') + '.';
@@ -190,15 +202,29 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       <div className="sf">
         {/* Category-tinted Amount & Description Hero */}
         <div className="sf-hero" style={{ ['--hc' as string]: catColor }}>
-          <button type="button" className="sf-cat-pill" onClick={() => setPicker('category')}>
+          <button type="button" className="sf-cat-pill" onClick={(e) => openPicker('category', e.currentTarget)}>
             <CatIcon name={category} size={22} round solid />
             <span className="ellipsis">{category}</span>
             <IChevron width={13} height={13} style={{ opacity: 0.55, transform: 'rotate(90deg)' }} />
           </button>
 
-          <div className={`sf-amount ${amount ? '' : 'empty'} ${error ? 'shake' : ''}`} aria-live="polite" aria-label={`Amount ${fmt(amt)}`}>
+          <div className={`sf-amount ${amount ? '' : 'empty'} ${error ? 'shake' : ''}`} aria-label={`Amount ${fmt(amt)}`}>
             <span className="cur">{currencySymbol(settings.currency)}</span>
-            <span className="digits">{display}</span>
+            <span key={amtTick} className="digits sf-amt-tick">{display}</span>
+          </div>
+
+          <div className="sf-live-meta num" aria-live="polite">
+            {useGift && giftSum > 0 && amt > 0 ? (
+              giftDisc > 0 ? (
+                <span className="sf-live-pill save">
+                  Saving {fmt(giftDisc)} · pay {fmt(actualAmt)}
+                </span>
+              ) : (
+                <span className="sf-live-pill">
+                  −{fmt(giftSum)} gift · {fmt(Math.max(0, remainder))} {ptype === 'giftcard' ? 'left' : payLabel}
+                </span>
+              )
+            ) : null}
           </div>
 
           <label className="sf-desc-wrap">
@@ -218,7 +244,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
 
         {/* Compact 2-row Pill-shaped Metadata Controls */}
         <div className="sf-pills">
-          <button type="button" className="sf-pill wide" onClick={() => setPicker('pay')}>
+          <button type="button" className="sf-pill wide" onClick={(e) => openPicker('pay', e.currentTarget)}>
             <span className="sf-pill-ic">
               {ptype === 'card' && selCard ? (
                 <span className="mini-card" style={{ background: finishFor(cardFinishKey(selCard)).bg, width: 18, height: 12, borderRadius: 3 }} />
@@ -229,20 +255,20 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
             <span className="ellipsis">{payLabel}</span>
           </button>
 
-          <button type="button" className="sf-pill wide" onClick={() => setPicker('date')}>
+          <button type="button" className="sf-pill wide" onClick={(e) => openPicker('date', e.currentTarget)}>
             <span className="sf-pill-ic date"><ICalendar width={13} /></span>
             <span className="ellipsis">{dateLabel}</span>
           </button>
 
           {merchants.length > 0 && (
-            <button type="button" className={`sf-pill ${!hasGiftOptions ? 'wide' : ''} ${merchant ? 'on' : 'ghost'}`} onClick={() => setPicker('merchant')}>
+            <button type="button" className={`sf-pill ${!hasGiftOptions ? 'wide' : ''} ${merchant ? 'on' : 'ghost'}`} onClick={(e) => openPicker('merchant', e.currentTarget)}>
               <span className="sf-pill-ic merchant"><IStore width={13} /></span>
               <span className="ellipsis">{merchant ? merchant.name || merchant.vpa : 'Merchant'}</span>
             </button>
           )}
 
           {hasGiftOptions && (
-            <button type="button" className={`sf-pill ${merchants.length === 0 ? 'wide' : ''} ${useGift && chosenGifts.length ? 'on' : 'ghost'}`} onClick={() => setPicker('gift')}>
+            <button type="button" className={`sf-pill ${merchants.length === 0 ? 'wide' : ''} ${useGift && chosenGifts.length ? 'on' : 'ghost'}`} onClick={(e) => openPicker('gift', e.currentTarget)}>
               <span className="sf-pill-ic gift"><IGift width={13} /></span>
               <span className="ellipsis">
                 {useGift && chosenGifts.length
@@ -256,7 +282,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
             </button>
           )}
 
-          <button type="button" className={`sf-pill ${merchants.length === 0 && !hasGiftOptions ? 'full' : !merchants.length || !hasGiftOptions ? 'wide' : ''} ${channel.trim() ? 'on' : 'ghost'}`} onClick={() => setPicker('channel')}>
+          <button type="button" className={`sf-pill ${merchants.length === 0 && !hasGiftOptions ? 'full' : !merchants.length || !hasGiftOptions ? 'wide' : ''} ${channel.trim() ? 'on' : 'ghost'}`} onClick={(e) => openPicker('channel', e.currentTarget)}>
             <span className="sf-pill-ic"><IStore width={13} /></span>
             <span className="ellipsis">{channel.trim() || 'Channel'}</span>
           </button>
@@ -294,7 +320,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       </div>
 
       {picker === 'category' && (
-        <Sheet open onClose={() => setPicker(null)} title="Category">
+        <Sheet open onClose={closePicker} title="Category">
           <div className="cat-grid">
             {CATEGORIES.map((c) => {
               const on = c.name === 'Other' ? category === 'Other' || isCustomCategory(category) : category === c.name;
@@ -305,7 +331,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
                   className={`cat-pick ${on ? 'on' : ''}`}
                   onClick={() => {
                     if (c.name === 'Other') { setOtherName(isCustomCategory(category) ? category : ''); setPicker('other'); }
-                    else { setCategory(c.name); setPicker(null); }
+                    else { setCategory(c.name); closePicker(); }
                   }}
                 >
                   <CatIcon name={c.name} size={44} solid={on} />
@@ -318,14 +344,14 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       )}
 
       {picker === 'other' && (
-        <Sheet open onClose={() => setPicker(null)} title="Other category" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={() => { setCategory(otherName.trim() || 'Other'); setPicker(null); }} />}>
-          <form onSubmit={(e) => { e.preventDefault(); setCategory(otherName.trim() || 'Other'); setPicker(null); }}>
+        <Sheet open onClose={closePicker} title="Other category" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={() => { setCategory(otherName.trim() || 'Other'); closePicker(); }} />}>
+          <form onSubmit={(e) => { e.preventDefault(); setCategory(otherName.trim() || 'Other'); closePicker(); }}>
             <Group footer="Name it yourself, e.g. “Pets” or “Wedding”, or leave it blank to use Other.">
               <FieldRow icon={<IEdit />} tile="#8e8e93" label="Category name"><input autoFocus placeholder="Optional" maxLength={30} value={otherName} onChange={(e) => setOtherName(e.target.value)} enterKeyHint="done" /></FieldRow>
             </Group>
             {usedCustom.length > 0 && (
               <div className="choice-row" style={{ flexWrap: 'wrap', margin: '14px 0 0', padding: 0 }}>
-                {usedCustom.map((c) => <button type="button" key={c} className={`cchip ${category === c ? 'on' : ''}`} onClick={() => { setCategory(c); setPicker(null); }}>{c}</button>)}
+                {usedCustom.map((c) => <button type="button" key={c} className={`cchip ${category === c ? 'on' : ''}`} onClick={() => { setCategory(c); closePicker(); }}>{c}</button>)}
               </div>
             )}
           </form>
@@ -333,7 +359,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       )}
 
       {picker === 'pay' && (
-        <Sheet open onClose={() => setPicker(null)} title="Paid with">
+        <Sheet open onClose={closePicker} title="Paid with">
           <div className="stack-lg">
             {cards.length > 0 && (
               <Group header="Cards">
@@ -346,7 +372,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
                     subtitle={`${c.bank} · ••${c.last4}`}
                     chevron={false}
                     right={ptype === 'card' && cardId === c.id ? <ICheck style={{ color: 'var(--tint)' }} /> : undefined}
-                    onClick={() => { setPtype('card'); setCardId(c.id); setPicker(null); }}
+                    onClick={() => { setPtype('card'); setCardId(c.id); closePicker(); }}
                   />
                 ))}
               </Group>
@@ -360,7 +386,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
                   title={PAYMENT_LABELS[m]}
                   chevron={false}
                   right={ptype === m ? <ICheck style={{ color: 'var(--tint)' }} /> : undefined}
-                  onClick={() => { setPtype(m); if (m === 'giftcard') { setUseGift(true); setPicker('gift'); } else setPicker(null); }}
+                  onClick={() => { setPtype(m); if (m === 'giftcard') { setUseGift(true); setPicker('gift'); } else closePicker(); }}
                 />
               ))}
             </Group>
@@ -369,12 +395,12 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       )}
 
       {picker === 'date' && (
-        <Sheet open onClose={() => setPicker(null)} title="Date">
+        <Sheet open onClose={closePicker} title="Date">
           <div className="stack-lg">
             <div className="choice-row" style={{ padding: '2px 0', margin: 0, flexWrap: 'wrap' }}>
               {[0, 1, 2, 3].map((n) => {
                 const d = new Date(); d.setDate(d.getDate() - n); const iso = todayISO(d);
-                return <button type="button" key={n} className={`cchip ${date === iso ? 'on' : ''}`} onClick={() => { setDate(iso); setPicker(null); }}>{n === 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long' })}</button>;
+                return <button type="button" key={n} className={`cchip ${date === iso ? 'on' : ''}`} onClick={() => { setDate(iso); closePicker(); }}>{n === 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long' })}</button>;
               })}
             </div>
             <Group><FieldRow icon={<ICalendar />} tile="#ff3b30" label="Pick a date"><input type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} /></FieldRow></Group>
@@ -383,9 +409,9 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       )}
 
       {picker === 'merchant' && (
-        <Sheet open onClose={() => setPicker(null)} title="Merchant">
+        <Sheet open onClose={closePicker} title="Merchant">
           <Group>
-            <NavRow title="None" chevron={false} right={!merchantId ? <ICheck style={{ color: 'var(--tint)' }} /> : undefined} onClick={() => { setMerchantId(''); setPicker(null); }} />
+            <NavRow title="None" chevron={false} right={!merchantId ? <ICheck style={{ color: 'var(--tint)' }} /> : undefined} onClick={() => { setMerchantId(''); closePicker(); }} />
             {merchants.map((m) => (
               <NavRow
                 key={m.id}
@@ -393,7 +419,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
                 subtitle={m.mcc ? `MCC ${m.mcc}` : m.vpa}
                 chevron={false}
                 right={merchantId === m.id ? <ICheck style={{ color: 'var(--tint)' }} /> : undefined}
-                onClick={() => { pickMerchant(m.id); setPicker(null); }}
+                onClick={() => { pickMerchant(m.id); closePicker(); }}
               />
             ))}
           </Group>
@@ -401,7 +427,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       )}
 
       {picker === 'gift' && (
-        <Sheet open onClose={() => setPicker(null)} title="Gift cards" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={() => setPicker(null)} />}>
+        <Sheet open onClose={closePicker} title="Gift cards" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={closePicker} />}>
           <div className="stack-lg">
             <Group footer={giftSum > 0 ? `${fmt(giftSum)} from gift cards${giftDisc > 0 ? ` (saved ${fmt(giftDisc)} · actual cost ${fmt(actualAmt)})` : ''} · ${fmt(Math.max(0, remainder))} ${ptype === 'giftcard' ? 'remaining' : `charged to ${PAYMENT_LABELS[ptype].toLowerCase()}`}` : 'Balances are deducted automatically.'}>
               <div className="cell"><span className="grow">Use gift cards</span><Toggle on={useGift} onChange={setUseGift} label="Use gift cards" /></div>
@@ -431,7 +457,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
       )}
 
       {picker === 'channel' && (
-        <Sheet open onClose={() => setPicker(null)} title="App / channel" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={() => setPicker(null)} />}>
+        <Sheet open onClose={closePicker} title="App / channel" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={closePicker} />}>
           <div className="stack-lg">
             <Group footer="Optional — e.g. District, Zomato, or Swiggy Dineout when paying an offline place through an app.">
               <FieldRow icon={<IStore />} tile="#5856d6" label="Channel">
@@ -444,7 +470,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
                   key={ch}
                   type="button"
                   className={`cchip ${channel === ch ? 'on' : ''}`}
-                  onClick={() => { setChannel(channel === ch ? '' : ch); setPicker(null); }}
+                  onClick={() => { setChannel(channel === ch ? '' : ch); closePicker(); }}
                 >
                   {ch}
                 </button>

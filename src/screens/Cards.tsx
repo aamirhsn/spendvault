@@ -151,6 +151,13 @@ export function Cards() {
   const { cards, settings, transactions } = data;
   const [kind, setKind] = useState<CardKind>('credit');
   const [expanded, setExpanded] = useState(true);
+  const [dragDy, setDragDy] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragRef = useRef<{ id: number; startY: number; startT: number; active: boolean; didDrag: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
+  const lastCardOpenerRef = useRef<HTMLButtonElement | null>(null);
+  const cardBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [announce, setAnnounce] = useState('');
   const [form, setForm] = useState<{ open: boolean; edit?: PaymentCard }>({ open: false });
   const [migrated, setMigrated] = useState(() => {
     try { return localStorage.getItem('sv-cards-migrated') === '1'; } catch { return false; }
@@ -191,6 +198,77 @@ export function Cards() {
   const credit = cards.filter((c) => c.kind === 'credit');
   const outstanding = credit.reduce((a, c) => a + (c.totalDue ?? 0) + (c.overdue ?? 0), 0);
   const current = detail ? cards.find((c) => c.id === detail) : undefined;
+
+  const commitExpanded = (next: boolean) => {
+    setExpanded(next);
+    setAnnounce(next ? `Expanded, ${list.length} cards shown` : 'Cards collapsed');
+  };
+
+  const closeDetail = () => {
+    setDetail(null);
+    const opener = lastCardOpenerRef.current;
+    if (opener) requestAnimationFrame(() => opener.focus());
+  };
+
+  const onDeckPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (list.length <= 1 || e.button !== 0) return;
+    suppressClickRef.current = false;
+    dragRef.current = { id: e.pointerId, startY: e.clientY, startT: performance.now(), active: true, didDrag: false };
+  };
+  const onDeckPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || !d.active || d.id !== e.pointerId) return;
+    const dy = e.clientY - d.startY;
+    if (!d.didDrag && Math.abs(dy) > 8) {
+      d.didDrag = true;
+      setIsDragging(true);
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    }
+    if (d.didDrag) {
+      const clamped = Math.max(-68, Math.min(68, dy));
+      setDragDy(clamped);
+    }
+  };
+  const endDeckDrag = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dy = e.clientY - d.startY;
+    const dt = Math.max(1, performance.now() - d.startT);
+    const vel = dy / dt; // px/ms (+ down = expand, - up = collapse)
+    const didDrag = d.didDrag;
+    dragRef.current = null;
+    setIsDragging(false);
+    setDragDy(0);
+    if (!didDrag) return;
+    suppressClickRef.current = true;
+    window.setTimeout(() => { suppressClickRef.current = false; }, 120);
+    if (cancelled) return;
+    if (!expanded && (dy >= 28 || vel >= 0.35)) commitExpanded(true);
+    else if (expanded && (dy <= -28 || vel <= -0.35)) commitExpanded(false);
+  };
+
+  const onSlipKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!expanded && list.length > 1) commitExpanded(true);
+      const next = Math.min(list.length - 1, idx + 1);
+      cardBtnRefs.current[next]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prev = Math.max(0, idx - 1);
+      cardBtnRefs.current[prev]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      cardBtnRefs.current[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      cardBtnRefs.current[list.length - 1]?.focus();
+    }
+  };
+
+  const baseStep = expanded ? 54 : 40;
+  const liveStep = isDragging ? Math.max(32, Math.min(68, baseStep + dragDy * 0.45)) : baseStep;
+  const progress = Math.max(0, Math.min(1, (liveStep - 40) / 14));
 
   const copyNumber = async (c: PaymentCard) => {
     if (c.number) {
@@ -258,8 +336,18 @@ export function Cards() {
               </div>
 
               {/* Quilted Leather Wallet Pouch */}
-              <div className={`wp-pouch ${expanded ? 'open' : 'shut'}`}>
-                <div className="wp-cards">
+              <div className={`wp-pouch ${expanded ? 'open' : 'shut'} ${isDragging ? 'dragging' : ''}`}>
+                <div
+                  id="wp-cards-list"
+                  className="wp-cards"
+                  role="group"
+                  aria-label={`${kind === 'credit' ? 'Credit' : 'Debit'} cards stack`}
+                  style={{ touchAction: list.length > 1 ? 'none' : undefined }}
+                  onPointerDown={onDeckPointerDown}
+                  onPointerMove={onDeckPointerMove}
+                  onPointerUp={(e) => endDeckDrag(e, false)}
+                  onPointerCancel={(e) => endDeckDrag(e, true)}
+                >
                   {list.map((c, idx) => {
                     const f = finishFor(cardFinishKey(c));
                     const owed = (c.totalDue ?? 0) + (c.overdue ?? 0);
@@ -270,21 +358,30 @@ export function Cards() {
                           ? fmt(owed)
                           : `••${c.last4}`
                         : `••${c.last4}`;
-                    const step = expanded ? 54 : 40;
+                    const depth = list.length - 1 - idx;
+                    const scale = 1 - depth * (1 - progress) * 0.022;
                     const inkColor = c.art ? '#fff' : f.ink;
                     const isLight = !c.art && f.logo === 'dark';
                     return (
                       <button
                         key={c.id}
+                        ref={(el) => { cardBtnRefs.current[idx] = el; }}
                         type="button"
                         className={`wp-slip ${over > 0 ? 'over' : ''} ${isLight ? 'light' : 'dark'}`}
                         style={{
                           background: c.art ? `linear-gradient(180deg, rgba(0,0,0,0.48), rgba(0,0,0,0.18)), url(${c.art}) center/cover` : f.bg,
                           color: inkColor,
-                          marginTop: idx === 0 ? 0 : -(104 - step),
+                          marginTop: idx === 0 ? 0 : -(104 - liveStep),
+                          transform: `scale(${scale.toFixed(4)})`,
+                          transitionDelay: isDragging ? '0ms' : `${idx * 24}ms`,
                           zIndex: idx + 1,
                         }}
-                        onClick={() => setDetail(c.id)}
+                        onClick={(e) => {
+                          if (suppressClickRef.current) { e.preventDefault(); return; }
+                          lastCardOpenerRef.current = e.currentTarget;
+                          setDetail(c.id);
+                        }}
+                        onKeyDown={(e) => onSlipKeyDown(e, idx)}
                         aria-label={`Open ${c.bank} ${c.name} ending ${c.last4}`}
                       >
                         <span className="wp-slip-top">
@@ -307,7 +404,13 @@ export function Cards() {
                 <button
                   type="button"
                   className="wp-toggle"
-                  onClick={() => setExpanded((e) => !e)}
+                  aria-expanded={expanded}
+                  aria-controls="wp-cards-list"
+                  onClick={() => commitExpanded(!expanded)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown' && !expanded) { e.preventDefault(); commitExpanded(true); }
+                    if (e.key === 'ArrowUp' && expanded) { e.preventDefault(); commitExpanded(false); }
+                  }}
                 >
                   <span>{expanded ? 'Collapse cards' : 'Expand cards'}</span>
                   <svg
@@ -325,13 +428,14 @@ export function Cards() {
                   </svg>
                 </button>
               )}
+              <span className="sr-only" aria-live="polite">{announce}</span>
             </div>
           )}
         </div>
       </div>
 
       {form.open && <CardForm edit={form.edit} onClose={() => setForm({ open: false })} />}
-      {current && <CardDetail c={current} cycle={cardCycleSpend(current, transactions, data.giftCards)} onCopy={() => copyNumber(current)} onRestore={needsLegacyRestore ? restoreLegacy : undefined} onClose={() => setDetail(null)} onEdit={() => { setDetail(null); openForm(current); }} />}
+      {current && <CardDetail c={current} cycle={cardCycleSpend(current, transactions, data.giftCards)} onCopy={() => copyNumber(current)} onRestore={needsLegacyRestore ? restoreLegacy : undefined} onClose={closeDetail} onEdit={() => { setDetail(null); openForm(current); }} />}
     </div>
   );
 }
