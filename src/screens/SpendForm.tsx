@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '../lib/store';
 import type { SpendDraft } from '../lib/nav';
 import type { GiftCardUse, PaymentType, Transaction } from '../lib/types';
@@ -6,13 +7,13 @@ import { CATEGORIES, giftName, isCustomCategory } from '../lib/categories';
 import { money, parseISO, prettyDate, round2, todayISO } from '../lib/format';
 import { gcDiscountPct, gcEffectiveRatio } from '../lib/gc';
 import { categoryForMcc } from '../lib/mcc';
-import { CBtn, FieldRow, Group, NavRow, Sheet, Toggle, toast } from '../components/ui';
+import { CBtn, FieldRow, Group, NavRow, Sheet, Toggle, hasOpenSheet, toast } from '../components/ui';
 import { DrawCheck, MorphDots, SavingsPop, prefersReducedMotion } from '../components/Motion';
 import { PAYMENT_LABELS } from '../components/TxnRow';
 import { LogoTile } from './GiftCards';
 import { CatIcon, categoryColor } from '../components/CatIcon';
 import { cardFinishKey, finishFor } from '../lib/finishes';
-import { IBank, ICalendar, ICard, ICheck, IChevron, IEdit, IEllipsis, IGift, IScan, IStore, ITrash, IWallet } from '../components/Icons';
+import { IBank, ICalendar, ICard, ICheck, IChevron, IClose, IEdit, IEllipsis, IGift, IScan, IStore, ITrash, IWallet } from '../components/Icons';
 
 function currencySymbol(c: string) {
   try {
@@ -41,6 +42,8 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   const [error, setError] = useState('');
   const [savePhase, setSavePhase] = useState<'idle' | 'dots' | 'done'>('idle');
   const [showVoucher, setShowVoucher] = useState(false);
+  const [textFocused, setTextFocused] = useState(false);
+  const descRef = useRef<HTMLInputElement>(null);
   const [autoGift, setAutoGift] = useState<Set<string>>(() => new Set((init.giftCards ?? []).filter((g) => !g.amount).map((g) => g.giftCardId)));
 
   const giftOptions = useMemo(
@@ -174,8 +177,20 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   }, []);
 
   useEffect(() => {
+    const prev = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    return () => { document.documentElement.style.overflow = prev; };
+  }, []);
+
+  useEffect(() => {
     if (picker) return;
     const h = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (hasOpenSheet()) return;
+        if (textFocused) { descRef.current?.blur(); return; }
+        onClose();
+        return;
+      }
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (/^[0-9]$/.test(e.key)) press(e.key);
@@ -190,43 +205,50 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   const hasGiftOptions = giftCards.some((g) => !g.archived && g.balance > 0) || useGift;
   const chosenGifts = giftCards.filter((g) => gifts[g.id] !== undefined && (Number(gifts[g.id]) > 0 || autoGift.has(g.id)));
   const display = amount ? Number(amount.split('.')[0] || 0).toLocaleString(settings.currency === 'INR' ? 'en-IN' : undefined) + (amount.includes('.') ? '.' + amount.split('.')[1] : '') : '0';
+  const amtSizeCls = display.length >= 10 ? 'sm' : display.length >= 7 ? 'md' : '';
   const dateLabel = date === todayISO() ? 'Today' : date === yesterday ? 'Yesterday' : prettyDate(date);
   const payLabel = ptype === 'card' ? (selCard ? `${selCard.name || selCard.bank} ••${selCard.last4}` : 'Choose card') : PAYMENT_LABELS[ptype];
   const catColor = categoryColor(category);
 
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={edit ? 'Edit spend' : 'Add spend'}
-      actions={edit ? (
-        <CBtn
-          icon={<ITrash />}
-          label={armDelete ? 'Tap again to delete' : 'Delete'}
-          variant="danger"
-          onClick={async () => {
-            if (!armDelete) { setArmDelete(true); toast('Tap trash again to delete', { kind: 'warn' }); return; }
-            await deleteTransaction(edit.id);
-            toast('Spend deleted', { kind: 'info' });
-            onClose();
-          }}
-        />
-      ) : undefined}
-    >
-      <div className={`sf ${showVoucher ? 'voucher-dim' : ''}`}>
-        {showVoucher && <SavingsPop amount={fmt(giftDisc)} />}
-        {/* Category-tinted Amount & Description Hero */}
-        <div className="sf-hero" style={{ ['--hc' as string]: catColor }}>
-          <button type="button" className="sf-cat-pill" onClick={(e) => openPicker('category', e.currentTarget)}>
-            <CatIcon name={category} size={22} round solid />
-            <span className="ellipsis">{category}</span>
-            <IChevron width={13} height={13} style={{ opacity: 0.55, transform: 'rotate(90deg)' }} />
-          </button>
+  return createPortal(
+    <div className="sf-page" role="dialog" aria-modal="true" aria-label={edit ? 'Edit spend' : 'Add spend'}>
+      <header className="sf-page-head">
+        <CBtn icon={<IClose />} label="Close" onClick={onClose} />
+        <h2 className="ellipsis">{edit ? 'Edit spend' : 'Add spend'}</h2>
+        <div className="r">
+          {edit && (
+            <CBtn
+              icon={<ITrash />}
+              label={armDelete ? 'Tap again to delete' : 'Delete'}
+              variant="danger"
+              onClick={async () => {
+                if (!armDelete) { setArmDelete(true); toast('Tap trash again to delete', { kind: 'warn' }); return; }
+                await deleteTransaction(edit.id);
+                toast('Spend deleted', { kind: 'info' });
+                onClose();
+              }}
+            />
+          )}
+        </div>
+      </header>
 
-          <div className={`sf-amount ${amount ? '' : 'empty'} ${error ? 'shake' : ''}`} aria-label={`Amount ${fmt(amt)}`}>
-            <span className="cur">{currencySymbol(settings.currency)}</span>
-            <span key={amtTick} className="digits sf-amt-tick">{display}</span>
-          </div>
+      <div className="sf-page-body">
+        <div className={`sf ${showVoucher ? 'voucher-dim' : ''}`}>
+          {showVoucher && <SavingsPop amount={fmt(giftDisc)} />}
+          {/* Category-tinted Amount & Description Hero */}
+          <div className="sf-hero" style={{ ['--hc' as string]: catColor }} onClick={(e) => {
+            if (textFocused && (e.target as HTMLElement).tagName !== 'INPUT') descRef.current?.blur();
+          }}>
+            <button type="button" className="sf-cat-pill" onClick={(e) => openPicker('category', e.currentTarget)}>
+              <CatIcon name={category} size={22} round solid />
+              <span className="ellipsis">{category}</span>
+              <IChevron width={13} height={13} style={{ opacity: 0.55, transform: 'rotate(90deg)' }} />
+            </button>
+
+            <div className={`sf-amount ${amtSizeCls} ${amount ? '' : 'empty'} ${error ? 'shake' : ''}`} aria-label={`Amount ${fmt(amt)}`}>
+              <span className="cur">{currencySymbol(settings.currency)}</span>
+              <span key={amtTick} className="digits sf-amt-tick">{display}</span>
+            </div>
 
           <div className="sf-live-meta num" aria-live="polite">
             {useGift && chosenGifts.length > 0 ? (
@@ -256,10 +278,14 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
           <label className="sf-desc-wrap">
             <IEdit width={15} height={15} aria-hidden="true" />
             <input
+              ref={descRef}
               type="text"
               placeholder="What was this for?"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              onFocus={() => setTextFocused(true)}
+              onBlur={() => setTextFocused(false)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
               maxLength={120}
               enterKeyHint="done"
             />
@@ -314,24 +340,26 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
           </button>
         </div>
 
-        {/* Modern Tactile Number Pad */}
-        <div className="sf-pad" role="group" aria-label="Number pad">
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={`sf-key ${k === 'del' || k === '.' ? 'util' : ''}`}
-              onClick={() => press(k)}
-              aria-label={k === 'del' ? 'Delete' : k === '.' ? 'Decimal point' : k}
-            >
-              {k === 'del' ? (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M21 6H9l-6 6 6 6h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z" />
-                  <path d="M17 10l-4 4M13 10l4 4" />
-                </svg>
-              ) : k}
-            </button>
-          ))}
+        {/* Modern Tactile Number Pad (auto-tucks while typing description so mobile keyboard stays steady) */}
+        <div className={`sf-pad-wrap ${textFocused ? 'tucked' : ''}`}>
+          <div className="sf-pad" role="group" aria-label="Number pad">
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={`sf-key ${k === 'del' || k === '.' ? 'util' : ''}`}
+                onClick={() => press(k)}
+                aria-label={k === 'del' ? 'Delete' : k === '.' ? 'Decimal point' : k}
+              >
+                {k === 'del' ? (
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 6H9l-6 6 6 6h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z" />
+                    <path d="M17 10l-4 4M13 10l4 4" />
+                  </svg>
+                ) : k}
+              </button>
+            ))}
+          </div>
         </div>
 
         <button type="button" className={`sf-save ${savePhase !== 'idle' ? 'busy' : ''} ${savePhase === 'done' ? 'done' : ''}`} disabled={savePhase !== 'idle'} onClick={save}>
@@ -516,6 +544,8 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
           </div>
         </Sheet>
       )}
-    </Sheet>
+      </div>
+    </div>,
+    document.body,
   );
 }

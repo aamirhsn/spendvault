@@ -61,12 +61,23 @@ export function cycleStartISO(statementDay?: number): string {
   return todayISO(d);
 }
 
-/** Unbilled spend charged to a card in the current billing cycle (non-GC remainders + gift cards bought with that card). */
+/** Unbilled spend charged to a card in the current billing cycle (non-GC remainders + gift cards bought with that card).
+ *  When the user sets a manual `unbilledBaseline` at `unbilledAsOf`, newer spends/GC purchases logged afterward add on top. */
 export function cardCycleSpend(
-  c: { id: string; statementDay?: number },
+  c: { id: string; statementDay?: number; unbilledBaseline?: number; unbilledAsOf?: number },
   txns: Transaction[],
   giftCards: GiftCard[],
 ): number {
+  if (typeof c.unbilledBaseline === 'number' && Number.isFinite(c.unbilledBaseline) && c.unbilledAsOf) {
+    const asOf = c.unbilledAsOf;
+    const newerDirect = txns
+      .filter((x) => x.payment.type === 'card' && x.payment.cardId === c.id && x.createdAt > asOf)
+      .reduce((a, x) => a + Math.max(0, x.amount - x.giftCards.reduce((s, g) => s + g.amount, 0)), 0);
+    const newerGc = giftCards
+      .filter((g) => g.boughtWith?.type === 'card' && g.boughtWith.cardId === c.id && g.createdAt > asOf)
+      .reduce((a, g) => a + gcPaid(g), 0);
+    return round2(Math.max(0, c.unbilledBaseline) + newerDirect + newerGc);
+  }
   const from = cycleStartISO(c.statementDay);
   const direct = txns
     .filter((x) => x.payment.type === 'card' && x.payment.cardId === c.id && x.date >= from)

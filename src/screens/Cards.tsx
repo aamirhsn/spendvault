@@ -178,7 +178,7 @@ export function CardVisual({ c, reveal, revealMeta, interactive = false }: { c: 
 }
 
 export function Cards() {
-  const { data, vault, requestUnlock, updateSettings } = useStore();
+  const { data, vault, requestUnlock } = useStore();
   const nav = useNav();
   const { cards, settings, transactions } = data;
   const [kind, setKind] = useState<CardKind>('credit');
@@ -355,16 +355,6 @@ export function Cards() {
                     {kind === 'debit' ? `${list.length} card${list.length === 1 ? '' : 's'}` : fmt(outstanding)}
                   </div>
                 </div>
-                {kind === 'credit' && (
-                  <button
-                    type="button"
-                    className="wp-hide-btn"
-                    onClick={() => updateSettings({ hideAmounts: !settings.hideAmounts })}
-                  >
-                    {settings.hideAmounts ? <IEye width={15} /> : <IEyeOff width={15} />}
-                    <span>{settings.hideAmounts ? 'Show amount' : 'Hide amount'}</span>
-                  </button>
-                )}
               </div>
 
               {/* Quilted Leather Wallet Pouch */}
@@ -468,6 +458,7 @@ export function Cards() {
 
 function CardDetail({ c, cycle, onCopy, onRestore, onClose, onEdit }: { c: PaymentCard; cycle: number; onCopy: () => void; onRestore?: () => Promise<boolean>; onClose: () => void; onEdit: () => void }) {
   const { data, saveCard, deleteCard } = useStore();
+  const nav = useNav();
   const [showMeta, setShowMeta] = useState(false);
   const [dues, setDues] = useState(false);
   const [payPhase, setPayPhase] = useState<'idle' | 'dots' | 'done'>('idle');
@@ -546,83 +537,135 @@ function CardDetail({ c, cycle, onCopy, onRestore, onClose, onEdit }: { c: Payme
         </Group>
 
         {c.kind === 'credit' && (
-          <Group header="Billing" footer={c.lastPaid ? `Last marked paid on ${new Date(c.lastPaid).toLocaleDateString()}` : undefined}>
-            <NavRow title="Total due" value={<b style={{ color: 'var(--label)' }}>{m(c.totalDue)}</b>} />
-            <NavRow title="Minimum due" value={m(c.minDue)} />
-            <NavRow title="Overdue" value={<span className={(c.overdue ?? 0) > 0 ? 'bad' : ''}>{m(c.overdue ?? 0)}</span>} />
-            <NavRow title="Due date" value={due ? `${due.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · in ${daysUntil(due)}d` : '—'} />
-            <NavRow title="Unbilled this cycle" value={m(cycle)} />
-            <NavRow title="Available limit" value={avail == null ? '—' : m(avail)} />
-            <NavRow title="Credit limit" value={m(c.creditLimit)} />
-            <NavRow title="Statement day" value={c.statementDay ? `${c.statementDay} of month` : '—'} />
-          </Group>
-        )}
-
-        {c.kind === 'credit' && (
-          <div className="group">
-            <button className="cell tint" onClick={() => setDues(true)}>Update dues</button>
-            <button
-              className={`cell tint ox-pay-btn ${payPhase === 'done' ? 'done' : ''}`}
-              disabled={payPhase !== 'idle' || !((c.totalDue ?? 0) + (c.overdue ?? 0))}
-              style={{ opacity: payPhase !== 'idle' || (c.totalDue ?? 0) + (c.overdue ?? 0) ? 1 : 0.4 }}
-              onClick={async () => {
-                if (payPhase !== 'idle') return;
-                setPayPhase('dots');
-                await saveCard({ ...c, totalDue: 0, minDue: 0, overdue: 0, lastPaid: todayISO() });
-                if (prefersReducedMotion()) {
-                  setPayPhase('idle');
-                  toast('Marked as paid', { detail: 'Dues for this card are now ₹0.' });
-                  return;
-                }
-                window.setTimeout(() => {
-                  setPayPhase('done');
-                  toast('Marked as paid', { detail: 'Dues for this card are now ₹0.' });
-                  window.setTimeout(() => setPayPhase('idle'), 900);
-                }, 320);
-              }}
+          <>
+            <Group
+              header="Statement bill"
+              footer={c.lastPaid ? `Last bill marked paid on ${new Date(c.lastPaid).toLocaleDateString()}. Paying the bill keeps your current unbilled spends intact.` : undefined}
             >
-              {payPhase === 'dots' ? (
-                <MorphDots dark />
-              ) : payPhase === 'done' ? (
-                <span className="ox-inline-done"><DrawCheck size={17} strokeWidth={2.8} /> Paid</span>
-              ) : (
-                'Mark as paid'
-              )}
-            </button>
-          </div>
+              <NavRow title="Total due" value={<b style={{ color: 'var(--label)' }}>{m(c.totalDue)}</b>} />
+              <NavRow title="Minimum due" value={m(c.minDue)} />
+              <NavRow title="Overdue" value={<span className={(c.overdue ?? 0) > 0 ? 'bad' : ''}>{m(c.overdue ?? 0)}</span>} />
+              <NavRow title="Due date" value={due ? `${due.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · in ${daysUntil(due)}d` : '—'} />
+              <NavRow title="Statement day" value={c.statementDay ? `${c.statementDay} of month` : '—'} />
+              <button
+                className={`cell tint ox-pay-btn ${payPhase === 'done' ? 'done' : ''}`}
+                disabled={payPhase !== 'idle' || !((c.totalDue ?? 0) + (c.overdue ?? 0))}
+                style={{ opacity: payPhase !== 'idle' || (c.totalDue ?? 0) + (c.overdue ?? 0) ? 1 : 0.4 }}
+                onClick={async () => {
+                  if (payPhase !== 'idle') return;
+                  setPayPhase('dots');
+                  await saveCard({ ...c, totalDue: 0, minDue: 0, overdue: 0, lastPaid: todayISO() });
+                  if (prefersReducedMotion()) {
+                    setPayPhase('idle');
+                    toast('Bill marked as paid', { detail: 'Statement due is now ₹0. Unbilled spends are kept.' });
+                    return;
+                  }
+                  window.setTimeout(() => {
+                    setPayPhase('done');
+                    toast('Bill marked as paid', { detail: 'Statement due is now ₹0. Unbilled spends are kept.' });
+                    window.setTimeout(() => setPayPhase('idle'), 900);
+                  }, 320);
+                }}
+              >
+                {payPhase === 'dots' ? (
+                  <MorphDots dark />
+                ) : payPhase === 'done' ? (
+                  <span className="ox-inline-done"><DrawCheck size={17} strokeWidth={2.8} /> Bill paid</span>
+                ) : (
+                  'Mark bill as paid'
+                )}
+              </button>
+            </Group>
+
+            <Group
+              header="Current unbilled"
+              footer={
+                c.unbilledAsOf
+                  ? `Manually updated ${new Date(c.unbilledAsOf).toLocaleDateString()}. Any new spends added after that are added automatically.`
+                  : 'Calculated from spends logged since your last statement. Tap Update dues & unbilled to set it directly.'
+              }
+            >
+              <NavRow title="Unbilled spends" value={<b style={{ color: 'var(--label)' }}>{m(cycle)}</b>} />
+              <NavRow title="Available limit" value={avail == null ? '—' : m(avail)} />
+              <NavRow title="Credit limit" value={m(c.creditLimit)} />
+              <button className="cell tint" onClick={() => setDues(true)}>Update dues &amp; unbilled</button>
+              <button
+                className="cell tint"
+                onClick={() => {
+                  onClose();
+                  nav.newSpend({ payment: { type: 'card', cardId: c.id } });
+                }}
+              >
+                + Log new spend on this card
+              </button>
+            </Group>
+          </>
         )}
 
         {c.notes && <Group header="Notes"><div className="cell" style={{ whiteSpace: 'pre-wrap' }}>{c.notes}</div></Group>}
         <div className="group-f" style={{ marginTop: -12 }}>{txCount} spend{txCount === 1 ? '' : 's'} logged on this card</div>
         <DeleteRow label="Delete card" onConfirm={async () => { await deleteCard(c.id); toast('Card deleted', { kind: 'info' }); onClose(); }} />
       </div>
-      {dues && <DuesSheet c={c} onClose={() => setDues(false)} />}
+      {dues && <DuesSheet c={c} currentCycle={cycle} onClose={() => setDues(false)} />}
     </Sheet>
   );
 }
 
-function DuesSheet({ c, onClose }: { c: PaymentCard; onClose: () => void }) {
+function DuesSheet({ c, currentCycle, onClose }: { c: PaymentCard; currentCycle: number; onClose: () => void }) {
   const { saveCard } = useStore();
   const [total, setTotal] = useState(c.totalDue ? String(c.totalDue) : '');
   const [min, setMin] = useState(c.minDue ? String(c.minDue) : '');
   const [over, setOver] = useState(c.overdue ? String(c.overdue) : '');
+  const [unbilled, setUnbilled] = useState(currentCycle ? String(round2(currentCycle)) : '');
+  const [unbilledTouched, setUnbilledTouched] = useState(false);
   const n = (s: string) => (s === '' ? 0 : round2(Number(s) || 0));
   const clean = (s: string) => s.replace(/[^\d.]/g, '');
-  const save = async () => { await saveCard({ ...c, totalDue: n(total), minDue: n(min), overdue: n(over) }); toast('Dues updated'); onClose(); };
+  const save = async () => {
+    const patch: Partial<PaymentCard> = {
+      totalDue: n(total),
+      minDue: n(min),
+      overdue: n(over),
+    };
+    if (unbilledTouched) {
+      if (unbilled === '') {
+        patch.unbilledBaseline = undefined;
+        patch.unbilledAsOf = undefined;
+      } else {
+        patch.unbilledBaseline = n(unbilled);
+        patch.unbilledAsOf = Date.now();
+      }
+    }
+    await saveCard({ ...c, ...patch });
+    toast(unbilledTouched ? 'Dues & unbilled updated' : 'Dues updated');
+    onClose();
+  };
   return (
-    <Sheet open onClose={onClose} title="Update dues" actions={<SaveBtn onClick={save} />}>
-      <Group footer="Overdue is anything unpaid from previous statements.">
-        <FieldRow icon={<IWallet />} tile="#007aff" label="Total due"><input inputMode="decimal" placeholder="0" value={total} onChange={(e) => setTotal(clean(e.target.value))} /></FieldRow>
-        <FieldRow icon={<IWallet />} tile="#30b0c7" label="Minimum due"><input inputMode="decimal" placeholder="0" value={min} onChange={(e) => setMin(clean(e.target.value))} /></FieldRow>
-        <FieldRow icon={<IAlert />} tile="#ff3b30" label="Overdue"><input inputMode="decimal" placeholder="0" value={over} onChange={(e) => setOver(clean(e.target.value))} /></FieldRow>
-      </Group>
+    <Sheet open onClose={onClose} title="Dues & unbilled" actions={<SaveBtn onClick={save} />}>
+      <div className="stack-lg">
+        <Group header="Statement bill" footer="Overdue is anything unpaid from previous statements.">
+          <FieldRow icon={<IWallet />} tile="#007aff" label="Total due"><input inputMode="decimal" placeholder="0" value={total} onChange={(e) => setTotal(clean(e.target.value))} /></FieldRow>
+          <FieldRow icon={<IWallet />} tile="#30b0c7" label="Minimum due"><input inputMode="decimal" placeholder="0" value={min} onChange={(e) => setMin(clean(e.target.value))} /></FieldRow>
+          <FieldRow icon={<IAlert />} tile="#ff3b30" label="Overdue"><input inputMode="decimal" placeholder="0" value={over} onChange={(e) => setOver(clean(e.target.value))} /></FieldRow>
+        </Group>
+        <Group header="Current unbilled" footer="Sets your current unbilled total as of now. Any new spends logged after saving are added on top automatically. Leave blank to auto-calculate from logged spends.">
+          <FieldRow icon={<IPie />} tile="#34c759" label="Unbilled spends">
+            <input
+              inputMode="decimal"
+              placeholder="Auto"
+              value={unbilled}
+              onChange={(e) => { setUnbilledTouched(true); setUnbilled(clean(e.target.value)); }}
+            />
+          </FieldRow>
+        </Group>
+      </div>
     </Sheet>
   );
 }
 
 function CardForm({ edit, onClose }: { edit?: PaymentCard; onClose: () => void }) {
-  const { saveCard } = useStore();
+  const { data, saveCard } = useStore();
   const artRef = useRef<HTMLInputElement>(null);
+  const initialCycle = edit ? round2(cardCycleSpend(edit, data.transactions, data.giftCards)) : 0;
   const [kind, setKind] = useState<CardKind>(edit?.kind ?? 'credit');
   const [bank, setBank] = useState(edit?.bank ?? '');
   const [name, setName] = useState(edit?.name ?? '');
@@ -640,6 +683,8 @@ function CardForm({ edit, onClose }: { edit?: PaymentCard; onClose: () => void }
   const [totalDue, setTotalDue] = useState(edit?.totalDue ? String(edit.totalDue) : '');
   const [minDue, setMinDue] = useState(edit?.minDue ? String(edit.minDue) : '');
   const [overdue, setOverdue] = useState(edit?.overdue ? String(edit.overdue) : '');
+  const [unbilled, setUnbilled] = useState(initialCycle ? String(initialCycle) : '');
+  const [unbilledTouched, setUnbilledTouched] = useState(false);
   const [notes, setNotes] = useState(edit?.notes ?? '');
   const [err, setErr] = useState('');
 
@@ -682,6 +727,8 @@ function CardForm({ edit, onClose }: { edit?: PaymentCard; onClose: () => void }
       totalDue: kind === 'credit' ? num(totalDue) : undefined,
       minDue: kind === 'credit' ? num(minDue) : undefined,
       overdue: kind === 'credit' ? num(overdue) : undefined,
+      unbilledBaseline: kind === 'credit' ? (unbilledTouched ? num(unbilled) : edit?.unbilledBaseline) : undefined,
+      unbilledAsOf: kind === 'credit' ? (unbilledTouched ? (unbilled === '' ? undefined : Date.now()) : edit?.unbilledAsOf) : undefined,
       lastPaid: edit?.lastPaid,
       notes: notes.trim(),
     });
@@ -735,13 +782,14 @@ function CardForm({ edit, onClose }: { edit?: PaymentCard; onClose: () => void }
         </Group>
 
         {kind === 'credit' && (
-          <Group header="Billing">
+          <Group header="Billing" footer="Unbilled spends sets your current unbilled total as of now; newer spends logged afterward are added on top.">
             <FieldRow icon={<IPie />} tile="#34c759" label="Credit limit"><input inputMode="decimal" placeholder="Optional" value={limit} onChange={(e) => setLimit(clean(e.target.value))} /></FieldRow>
             <FieldRow icon={<ICalendar />} tile="#ff9500" label="Statement day"><input inputMode="numeric" placeholder="1–31" value={stmt} onChange={(e) => setStmt(digits(e.target.value).slice(0, 2))} /></FieldRow>
             <FieldRow icon={<IBell />} tile="#ff3b30" label="Due day"><input inputMode="numeric" placeholder="1–31" value={dueDay} onChange={(e) => setDueDay(digits(e.target.value).slice(0, 2))} /></FieldRow>
             <FieldRow icon={<IWallet />} tile="#007aff" label="Total due"><input inputMode="decimal" placeholder="0" value={totalDue} onChange={(e) => setTotalDue(clean(e.target.value))} /></FieldRow>
             <FieldRow icon={<IWallet />} tile="#30b0c7" label="Minimum due"><input inputMode="decimal" placeholder="0" value={minDue} onChange={(e) => setMinDue(clean(e.target.value))} /></FieldRow>
             <FieldRow icon={<IAlert />} tile="#ff3b30" label="Overdue"><input inputMode="decimal" placeholder="0" value={overdue} onChange={(e) => setOverdue(clean(e.target.value))} /></FieldRow>
+            <FieldRow icon={<IPie />} tile="#10a36b" label="Unbilled spends"><input inputMode="decimal" placeholder="Auto" value={unbilled} onChange={(e) => { setUnbilledTouched(true); setUnbilled(clean(e.target.value)); }} /></FieldRow>
           </Group>
         )}
 

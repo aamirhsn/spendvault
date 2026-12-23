@@ -34,6 +34,11 @@ export const EditBtn = ({ onClick }: { onClick: () => void }) => <CBtn icon={<IE
 
 const sheetStack: symbol[] = [];
 
+/** True when any modal Sheet is currently open on top of full-page views. */
+export function hasOpenSheet() {
+  return sheetStack.length > 0;
+}
+
 /** Modal sheet: ✕ on the left, title centre, actions (✓ / ✎) on the right. */
 export function Sheet({ open, onClose, title, children, actions, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; actions?: ReactNode; cancelLabel?: string; footer?: ReactNode }) {
   const onCloseRef = useRef(onClose);

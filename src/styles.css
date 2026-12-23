@@ -411,7 +411,8 @@ button.cell:active, a.cell:active { background: var(--fill); }
   .sf-amt-tick { animation: none !important; }
   .pcard-wrap.tiltable .pcard { transform: none !important; }
   .pcard-holo { opacity: 0 !important; }
-  .ox-dots i, .ox-ring .r1, .ox-ring .r2, .ox-voucher, .ox-check path { animation: none !important; stroke-dashoffset: 0 !important; }
+  .ox-dots i, .ox-ring .r1, .ox-ring .r2, .ox-voucher, .ox-check path, .ox-bar-fill, .sf-err { animation: none !important; stroke-dashoffset: 0 !important; }
+  .sf-page { animation: none !important; }
 }
 
 .err { font-size: 14px; color: var(--red); padding-left: 4px; }
@@ -4387,3 +4388,102 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   background: linear-gradient(135deg, #12b87a 0%, #0d9460 100%);
   color: #fff;
 }
+
+/* =====================================================================
+   Full-page Add Spend View (no bottom-sheet keyboard stutter)
+   + Wise-inspired dynamic amount scaling, error wiggle & auto-tuck pad
+   ===================================================================== */
+.sf-page {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--label);
+  animation: sf-page-in 0.24s var(--ease);
+}
+@keyframes sf-page-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.sf-page-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  padding: calc(var(--safe-t) + 10px) 16px 10px;
+  background: var(--bg);
+}
+.sf-page-head h2 {
+  margin: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.sf-page-head .r { display: flex; justify-content: flex-end; }
+.sf-page-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 16px calc(var(--safe-b) + 18px);
+  display: flex;
+  flex-direction: column;
+}
+.sf-page-body > .sf {
+  width: min(100%, 440px);
+  margin: 0 auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+.sf-amount { transition: font-size 0.18s var(--ease); }
+.sf-amount.md { font-size: clamp(36px, 10.5vw, 52px); }
+.sf-amount.sm { font-size: clamp(28px, 8vw, 40px); }
+.sf-pad-wrap {
+  max-height: 280px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 0.24s var(--ease), opacity 0.18s ease, transform 0.24s var(--ease);
+}
+.sf-pad-wrap.tucked {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+.sf-err {
+  animation: sf-err-wiggle 0.34s var(--ease);
+}
+@keyframes sf-err-wiggle {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-6px); }
+  52% { transform: translateX(6px); }
+  78% { transform: translateX(-3px); }
+}
+
+/* Smooth animated progress bar fills & subtle card tap refinements */
+.ox-bar-fill {
+  transform-origin: left center;
+  transition: width 0.52s var(--spring), background 0.25s ease;
+  animation: ox-bar-grow 0.58s var(--spring);
+}
+@keyframes ox-bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.bento-tile,
+.act-btn,
+.msplit-row {
+  transition: transform 0.18s var(--spring), box-shadow 0.2s ease, background 0.18s ease;
+}
+.bento-tile:active,
+.act-btn:active { transform: scale(0.965); }
+.msplit-row:active { transform: scale(0.985); }

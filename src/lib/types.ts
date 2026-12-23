@@ -45,6 +45,8 @@ export interface PaymentCard {
   totalDue?: number;
   minDue?: number;
   overdue?: number;
+  unbilledBaseline?: number; // manual unbilled spends set by the user
+  unbilledAsOf?: number; // timestamp (ms) when unbilledBaseline was set; newer spends add on top
   lastPaid?: string; // YYYY-MM-DD
   notes: string;
   createdAt: number;

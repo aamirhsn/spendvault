@@ -204,25 +204,6 @@ export function Home() {
           />
         </div>
 
-        {/* PROMINENT TO-DO & MCC SCAN ACTIONS */}
-        <div className="act-row anim-rise d1">
-          <button type="button" className="act-btn act-todo" onClick={nav.openTodos} aria-label="Open to-do list">
-            <IChecklist width={19} height={19} />
-            <span className="act-lbl">To-do</span>
-            {dueTodos > 0 ? (
-              <span className="act-badge due num">{dueTodos} due</span>
-            ) : openTodos.length > 0 ? (
-              <span className="act-badge num">{openTodos.length}</span>
-            ) : null}
-          </button>
-
-          <button type="button" className="act-btn act-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
-            <IScan width={19} height={19} />
-            <span className="act-lbl">Scan MCC</span>
-            {merchants.length > 0 && <span className="act-badge num">{merchants.length}</span>}
-          </button>
-        </div>
-
         {/* COMPACT MONTHLY SPENDING BUDGET CARD */}
         <div className="card bud-mini anim-rise d1">
           <div className="row between">
@@ -239,6 +220,7 @@ export function Home() {
             <>
               <div className="bar thick" style={{ marginTop: 8, height: 6 }}>
                 <div
+                  className="ox-bar-fill"
                   style={{
                     width: `${Math.min(100, (monthStats.month / limitTotal) * 100)}%`,
                     background: budgetColor((monthStats.month / limitTotal) * 100),
@@ -280,7 +262,7 @@ export function Home() {
               <div className="bento-dues-prog">
                 <span className="bento-util-pill">{creditSummary.limit > 0 ? `${creditSummary.util}% util` : `${creditSummary.count} cards`}</span>
                 <div className="bento-util-bar">
-                  <div style={{ width: `${creditSummary.util}%` }} />
+                  <div className="ox-bar-fill" style={{ width: `${creditSummary.util}%` }} />
                 </div>
               </div>
               <svg width="42" height="30" viewBox="0 0 42 30" className="bento-card-art" aria-hidden="true">
@@ -289,6 +271,25 @@ export function Home() {
                 <circle cx="31" cy="18" r="3" fill="#ff6b4a" opacity="0.9" />
               </svg>
             </div>
+          </button>
+        </div>
+
+        {/* PROMINENT TO-DO & MCC SCAN ACTIONS (above Category budgets) */}
+        <div className="act-row anim-rise d2">
+          <button type="button" className="act-btn act-todo" onClick={nav.openTodos} aria-label="Open to-do list">
+            <IChecklist width={19} height={19} />
+            <span className="act-lbl">To-do</span>
+            {dueTodos > 0 ? (
+              <span className="act-badge due num">{dueTodos} due</span>
+            ) : openTodos.length > 0 ? (
+              <span className="act-badge num">{openTodos.length}</span>
+            ) : null}
+          </button>
+
+          <button type="button" className="act-btn act-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
+            <IScan width={19} height={19} />
+            <span className="act-lbl">Scan MCC</span>
+            {merchants.length > 0 && <span className="act-badge num">{merchants.length}</span>}
           </button>
         </div>
 
