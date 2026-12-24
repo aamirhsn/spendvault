@@ -44,6 +44,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   const [showVoucher, setShowVoucher] = useState(false);
   const [textFocused, setTextFocused] = useState(false);
   const descRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [autoGift, setAutoGift] = useState<Set<string>>(() => new Set((init.giftCards ?? []).filter((g) => !g.amount).map((g) => g.giftCardId)));
 
   const giftOptions = useMemo(
@@ -232,7 +233,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
         </div>
       </header>
 
-      <div className="sf-page-body">
+      <div ref={bodyRef} className="sf-page-body">
         <div className={`sf ${showVoucher ? 'voucher-dim' : ''}`}>
           {showVoucher && <SavingsPop amount={fmt(giftDisc)} />}
           {/* Category-tinted Amount & Description Hero */}
@@ -283,7 +284,13 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
               placeholder="What was this for?"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              onFocus={() => setTextFocused(true)}
+              onFocus={() => {
+                setTextFocused(true);
+                requestAnimationFrame(() => {
+                  if (bodyRef.current) bodyRef.current.scrollTop = 0;
+                  window.scrollTo(0, 0);
+                });
+              }}
               onBlur={() => setTextFocused(false)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
               maxLength={120}

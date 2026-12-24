@@ -4419,11 +4419,15 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
    ===================================================================== */
 .sf-page {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 65;
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  height: 100svh;
+  overflow: hidden;
   background: var(--bg);
   color: var(--label);
   animation: sf-page-in 0.24s var(--ease);
@@ -4454,6 +4458,7 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 6px 16px calc(var(--safe-b) + 18px);
   display: flex;
@@ -4462,26 +4467,25 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .sf-page-body > .sf {
   width: min(100%, 440px);
   margin: 0 auto;
-  flex: 1;
+  flex: none;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   gap: 12px;
 }
-.sf-save { margin-top: auto; }
+.sf-save { margin-top: 4px; }
 .sf-amount { transition: font-size 0.18s var(--ease); }
 .sf-amount.md { font-size: clamp(36px, 10.5vw, 52px); }
 .sf-amount.sm { font-size: clamp(28px, 8vw, 40px); }
+/* Keep exact slot height so hero & pills never shift when the soft keyboard covers the pad */
 .sf-pad-wrap {
-  max-height: 280px;
   opacity: 1;
-  overflow: hidden;
-  transition: max-height 0.24s var(--ease), opacity 0.18s ease, transform 0.24s var(--ease);
+  visibility: visible;
+  transition: opacity 0.18s ease, visibility 0.18s ease;
 }
 .sf-pad-wrap.tucked {
-  max-height: 0;
   opacity: 0;
-  transform: translateY(10px);
+  visibility: hidden;
   pointer-events: none;
 }
 .sf-err {
