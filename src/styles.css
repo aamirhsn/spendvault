@@ -4906,7 +4906,11 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   gap: 8px !important;
 }
 .screen.sv-home {
-  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 78px) !important;
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 28px) !important;
+}
+.mini-dock.mini-dock-inline {
+  width: 100%;
+  margin: 0;
 }
 .mini-dock {
   pointer-events: auto;

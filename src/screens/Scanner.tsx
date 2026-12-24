@@ -5,7 +5,7 @@ import { parseUpi, type UpiPayload } from '../lib/upi';
 import { categoryForMcc, isOftenExcluded, lookupMcc } from '../lib/mcc';
 import type { Merchant } from '../lib/types';
 import { DeleteRow, Empty, FieldRow, Group, NavRow, Sheet, copyText, toast, SaveBtn } from '../components/ui';
-import { IAlert, IFlash, IImage, IScan, ISearch } from '../components/Icons';
+import { IAlert, IFlash, IImage, IPlus, IScan, ISearch } from '../components/Icons';
 
 type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> };
 
@@ -64,6 +64,7 @@ export function Scanner() {
   const [lookup, setLookup] = useState('');
   const [q, setQ] = useState('');
   const [selected, setSelected] = useState<Merchant | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
 
   const stop = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
@@ -264,16 +265,22 @@ export function Scanner() {
               <input style={{ textAlign: 'left' }} placeholder="Paste a upi:// link" value={paste} onChange={(e) => setPaste(e.target.value)} aria-label="UPI link" />
               <button className="textbtn" disabled={!paste.trim()} onClick={() => { handleText(paste); setPaste(''); }}>Decode</button>
             </div>
+            <button type="button" className="cell tint" style={{ justifyContent: 'center', fontWeight: 700, gap: 6 }} onClick={() => setManualOpen(true)}>
+              <IPlus width={16} height={16} strokeWidth={2.4} /> Add MCC manually
+            </button>
           </Group>
         </div>
 
         <section className="anim-rise d3">
-          <div className="section-h"><h2>Merchants</h2><span className="muted foot">{data.merchants.length} saved</span></div>
+          <div className="section-h">
+            <h2>Merchants</h2>
+            <button type="button" className="textbtn bold" style={{ fontSize: 13 }} onClick={() => setManualOpen(true)}>+ Add manual</button>
+          </div>
           {data.merchants.length > 4 && (
             <div className="search" style={{ marginBottom: 10 }}><ISearch /><input className="input" placeholder="Search name, UPI ID or MCC" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search merchants" /></div>
           )}
           {data.merchants.length === 0 ? (
-            <Empty icon="🏪" title="No merchants yet" text="Scan a shop's QR and save it to build your own MCC record." />
+            <Empty icon="🏪" title="No merchants yet" text="Scan a shop's QR or add an MCC manually to build your own record." action={<button type="button" className="btn primary" onClick={() => setManualOpen(true)}>Add MCC manually</button>} />
           ) : (
             <div className="group">
               {merchants.map((m) => (
@@ -291,6 +298,17 @@ export function Scanner() {
         </section>
       </div>
 
+      {manualOpen && (
+        <ManualMccSheet
+          initialMcc={lookup}
+          onClose={() => setManualOpen(false)}
+          onSave={async (entry) => {
+            await saveMerchant({ ...entry, raw: '', scannedAt: Date.now() });
+            toast('MCC entry saved');
+            setManualOpen(false);
+          }}
+        />
+      )}
       {selected && (
         <MerchantSheet
           m={selected}
@@ -301,6 +319,44 @@ export function Scanner() {
         />
       )}
     </div>
+  );
+}
+
+function ManualMccSheet({
+  initialMcc,
+  onClose,
+  onSave,
+}: {
+  initialMcc?: string;
+  onClose: () => void;
+  onSave: (entry: { name: string; vpa: string; mcc: string; notes: string }) => void;
+}) {
+  const [name, setName] = useState('');
+  const [mcc, setMcc] = useState(initialMcc ?? '');
+  const [vpa, setVpa] = useState('');
+  const [notes, setNotes] = useState('');
+  const [err, setErr] = useState('');
+
+  const submit = () => {
+    const cleanMcc = mcc.replace(/\D/g, '').slice(0, 4);
+    if (!name.trim()) return setErr('Enter the merchant or shop name.');
+    if (cleanMcc && cleanMcc.length < 4) return setErr('Enter a 4-digit MCC code (or leave blank).');
+    onSave({ name: name.trim(), mcc: cleanMcc, vpa: vpa.trim(), notes: notes.trim() });
+  };
+
+  return (
+    <Sheet open onClose={onClose} title="Add MCC manually" actions={<SaveBtn onClick={submit} />} footer={<button type="button" className="btn primary" onClick={submit}>Save MCC Entry</button>}>
+      <div className="stack-lg">
+        <Group><MccBlock mcc={mcc.length === 4 ? mcc : mcc.length === 3 ? mcc.padStart(4, '0') : ''} /></Group>
+        <Group footer="Type a 4-digit code (e.g. 5411 for grocery, 5812 for restaurants) to preview its category and reward warnings.">
+          <FieldRow label="Merchant"><input placeholder="e.g. Local Supermarket" value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} /></FieldRow>
+          <FieldRow label="MCC code"><input className="mono" inputMode="numeric" maxLength={4} placeholder="e.g. 5411" value={mcc} onChange={(e) => { setMcc(e.target.value.replace(/\D/g, '')); setErr(''); }} /></FieldRow>
+          <FieldRow label="UPI ID"><input placeholder="Optional" value={vpa} onChange={(e) => setVpa(e.target.value)} /></FieldRow>
+        </Group>
+        <Group header="Notes"><div className="cell"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. 5% back on HDFC Millennia" /></div></Group>
+        {err && <div className="group-f bad" style={{ marginTop: -10 }}>{err}</div>}
+      </div>
+    </Sheet>
   );
 }
 

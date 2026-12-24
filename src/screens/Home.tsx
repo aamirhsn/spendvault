@@ -11,8 +11,9 @@ import { SavingsGoalsCard } from '../components/SavingsGoals';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
 import { MonthCal } from '../components/MonthCal';
 import { NotificationsSheet } from '../components/NotificationsSheet';
+import { sortTodos } from '../components/Todos';
 import { buildAlerts, loadDismissedAlerts, saveDismissedAlerts } from '../lib/alerts';
-import { IBell, IChevron, IEdit, IMessage, ISettings } from '../components/Icons';
+import { IBell, IChecklist, IChevron, IEdit, IMessage, IScan, ISettings } from '../components/Icons';
 import { CBtn } from '../components/ui';
 
 /** Smooth polyline points for the 6-month Spending sparkline card. */
@@ -89,6 +90,9 @@ export function Home() {
     saveDismissedAlerts(next);
     setDismissedAlerts(next);
   };
+
+  const openTodos = useMemo(() => sortTodos((data.todos ?? []).filter((t) => !t.done)), [data.todos]);
+  const dueTodos = useMemo(() => openTodos.filter((t) => t.due && t.due <= today).length, [openTodos, today]);
 
   const monthStats = useMemo(() => {
     let month = 0;
@@ -268,6 +272,38 @@ export function Home() {
                 <circle cx="31" cy="18" r="3" fill="#ff6b4a" opacity="0.9" />
               </svg>
             </div>
+          </button>
+        </div>
+
+        {/* DEEP NAVY LIQUID GLASS TO-DO & SCAN MCC DOCK */}
+        <div className="mini-dock mini-dock-inline anim-rise d2" role="region" aria-label="Quick actions">
+          <button
+            type="button"
+            className={`mini-dock-btn ${dueTodos > 0 ? 'due' : ''}`}
+            onClick={nav.openTodos}
+            aria-label="Open to-do list"
+          >
+            <span className="mini-dock-ic amber" aria-hidden="true">
+              <IChecklist width={15} height={15} strokeWidth={2.2} />
+            </span>
+            <span className="mini-dock-lbl">To-do</span>
+            {dueTodos > 0 ? (
+              <span className="mini-dock-badge due num">{dueTodos} due</span>
+            ) : openTodos.length > 0 ? (
+              <span className="mini-dock-badge num">{openTodos.length}</span>
+            ) : null}
+          </button>
+          <span className="mini-dock-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="mini-dock-btn"
+            onClick={() => nav.go('scan')}
+            aria-label="Open MCC scanner"
+          >
+            <span className="mini-dock-ic indigo" aria-hidden="true">
+              <IScan width={15} height={15} strokeWidth={2.2} />
+            </span>
+            <span className="mini-dock-lbl">Scan MCC</span>
           </button>
         </div>
 
