@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Tab } from '../lib/nav';
 import { ICard, IGift, IHome, IPlus, IReceipt } from './Icons';
 
@@ -18,15 +19,17 @@ const COL_INDEX: Partial<Record<Tab, number>> = {
   cards: 4,
 };
 
-/** Dark navy icon-only floating dock with a centered cobalt-blue "+" button. */
+/** Dark navy icon-only floating dock with a centered cobalt-blue "+" button and optional mini utility bar above it. */
 export function TabBar({
   tab,
   onChange,
   onAddSpend,
+  utilityBar,
 }: {
   tab: Tab;
   onChange: (t: Tab) => void;
   onAddSpend: () => void;
+  utilityBar?: ReactNode;
 }) {
   const col = COL_INDEX[tab];
 
@@ -45,6 +48,7 @@ export function TabBar({
 
   return (
     <div className="tabbar-wrap">
+      {utilityBar}
       <nav className="ndock" aria-label="Main">
         {col !== undefined && (
           <span

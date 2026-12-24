@@ -739,37 +739,43 @@ function CardForm({ edit, onClose }: { edit?: PaymentCard; onClose: () => void }
     onClose();
   };
 
+  const previewCard: PaymentCard = {
+    id: edit?.id ?? 'preview',
+    kind,
+    bank: bank.trim() || 'Your Bank',
+    name: name.trim() || (kind === 'credit' ? 'Credit Card' : 'Debit Card'),
+    network,
+    number: d,
+    last4: d.slice(-4) || '••••',
+    holder: holder.trim().toUpperCase(),
+    expiry: expiry || '',
+    cvv: '',
+    theme,
+    finishChosen: true,
+    art: art || undefined,
+    notes: '',
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
   return (
     <Sheet open onClose={onClose} title={edit ? 'Edit Card' : 'New Card'} actions={<SaveBtn onClick={save} />} footer={<button className="btn primary" onClick={save}>{edit ? 'Save Changes' : 'Add Card'}</button>}>
-      <form className="stack-lg" autoComplete="off" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <form className="stack-lg form-revamp" autoComplete="off" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <div className="form-preview-card anim-rise">
+          <CardVisual c={previewCard} interactive revealMeta={!!expiry} />
+        </div>
+
         <Segmented full value={kind} onChange={setKind} options={[{ value: 'credit', label: 'Credit' }, { value: 'debit', label: 'Debit' }]} />
 
-        <Group>
-          <FieldRow icon={<IBank />} tile="#007aff" label="Bank"><input placeholder="HDFC Bank" list="bank-names" autoComplete="off" value={bank} onChange={(e) => { setBank(e.target.value); autoFinish(e.target.value, name); }} /></FieldRow>
-          <FieldRow icon={<ITag />} tile="#5856d6" label="Card name"><input placeholder="Infinia" value={name} onChange={(e) => { setName(e.target.value); autoFinish(bank, e.target.value); }} /></FieldRow>
-          <FieldRow icon={<ICard />} tile="#30b0c7" label="Network">
-            <select value={network} onChange={(e) => setNetwork(e.target.value as CardNetwork)}>
-              {NETWORKS.map((n) => <option key={n}>{n}</option>)}
-            </select>
-          </FieldRow>
-        </Group>
-
-        <Group footer={luhnWarn ? <span className="bad">This number fails the checksum — please double-check it.</span> : 'Stored encrypted on this device.'}>
-          <FieldRow icon={<IHash />} tile="#af52de" label="Card number"><input className="mono" inputMode="numeric" placeholder="Required" value={number} onChange={(e) => onNumber(e.target.value)} /></FieldRow>
-          <FieldRow icon={<ICalendar />} tile="#ff3b30" label="Expiry"><input className="mono" inputMode="numeric" placeholder="MM/YY" value={expiry} onChange={(e) => onExpiry(e.target.value)} /></FieldRow>
-          <FieldRow icon={<ILock />} tile="#8e8e93" label="CVV"><input className="mono" type="password" inputMode="numeric" placeholder="Optional" maxLength={4} value={cvv} onChange={(e) => setCvv(digits(e.target.value).slice(0, 4))} /></FieldRow>
-          <FieldRow icon={<IUser />} tile="#ff9500" label="Name on card"><input placeholder="Optional" value={holder} onChange={(e) => setHolder(e.target.value)} /></FieldRow>
-        </Group>
-
-        <Group header="Appearance" footer={art ? 'Using your photo as the card face.' : 'Pick the finish closest to your card, or use a photo of it.'}>
+        <Group header="Finish & photo" footer={art ? 'Using your photo as the card face.' : 'Pick the finish closest to your card, or use a photo of it.'}>
           {!art && (
             <div className="cell" style={{ display: 'block' }}>
-              <div className="swatches">
+              <div className="swatches form-swatches">
                 {Object.entries(FINISHES).map(([k, f]) => (
                   <button type="button" key={k} title={f.name} aria-label={f.name} className={`swatch ${theme === k ? 'on' : ''}`} style={{ background: f.bg }} onClick={() => { setTheme(k); setThemeTouched(true); }} />
                 ))}
               </div>
-              <div className="tiny muted" style={{ marginTop: 6 }}>{finishFor(theme).name}</div>
+              <div className="tiny muted" style={{ marginTop: 8 }}>{finishFor(theme).name}</div>
             </div>
           )}
           <NavRow title={art ? 'Change card photo' : 'Use a photo of my card'} onClick={() => artRef.current?.click()} />
@@ -784,20 +790,37 @@ function CardForm({ edit, onClose }: { edit?: PaymentCard; onClose: () => void }
           </datalist>
         </Group>
 
+        <Group header="Card info">
+          <FieldRow icon={<IBank />} tile="#e8efff" label="Bank"><input placeholder="HDFC Bank" list="bank-names" autoComplete="off" value={bank} onChange={(e) => { setBank(e.target.value); autoFinish(e.target.value, name); }} /></FieldRow>
+          <FieldRow icon={<ITag />} tile="#efeaff" label="Card name"><input placeholder="Infinia" value={name} onChange={(e) => { setName(e.target.value); autoFinish(bank, e.target.value); }} /></FieldRow>
+          <FieldRow icon={<ICard />} tile="#e6f6ff" label="Network">
+            <select value={network} onChange={(e) => setNetwork(e.target.value as CardNetwork)}>
+              {NETWORKS.map((n) => <option key={n}>{n}</option>)}
+            </select>
+          </FieldRow>
+        </Group>
+
+        <Group header="Card details" footer={luhnWarn ? <span className="bad">This number fails the checksum — please double-check it.</span> : 'Encrypted on this device with AES-256-GCM.'}>
+          <FieldRow icon={<IHash />} tile="#f4ebff" label="Card number"><input className="mono" inputMode="numeric" placeholder="Required" value={number} onChange={(e) => onNumber(e.target.value)} /></FieldRow>
+          <FieldRow icon={<ICalendar />} tile="#ffeaea" label="Expiry"><input className="mono" inputMode="numeric" placeholder="MM/YY" value={expiry} onChange={(e) => onExpiry(e.target.value)} /></FieldRow>
+          <FieldRow icon={<ILock />} tile="#eef0f4" label="CVV"><input className="mono" type="password" inputMode="numeric" placeholder="Optional" maxLength={4} value={cvv} onChange={(e) => setCvv(digits(e.target.value).slice(0, 4))} /></FieldRow>
+          <FieldRow icon={<IUser />} tile="#fff3e0" label="Name on card"><input placeholder="Optional" value={holder} onChange={(e) => setHolder(e.target.value)} /></FieldRow>
+        </Group>
+
         {kind === 'credit' && (
           <Group header="Billing" footer="Unbilled spends sets your current unbilled total as of now; newer spends logged afterward are added on top.">
-            <FieldRow icon={<IPie />} tile="#34c759" label="Credit limit"><input inputMode="decimal" placeholder="Optional" value={limit} onChange={(e) => setLimit(clean(e.target.value))} /></FieldRow>
-            <FieldRow icon={<ICalendar />} tile="#ff9500" label="Statement day"><input inputMode="numeric" placeholder="1–31" value={stmt} onChange={(e) => setStmt(digits(e.target.value).slice(0, 2))} /></FieldRow>
-            <FieldRow icon={<IBell />} tile="#ff3b30" label="Due day"><input inputMode="numeric" placeholder="1–31" value={dueDay} onChange={(e) => setDueDay(digits(e.target.value).slice(0, 2))} /></FieldRow>
-            <FieldRow icon={<IWallet />} tile="#007aff" label="Total due"><input inputMode="decimal" placeholder="0" value={totalDue} onChange={(e) => setTotalDue(clean(e.target.value))} /></FieldRow>
-            <FieldRow icon={<IWallet />} tile="#30b0c7" label="Minimum due"><input inputMode="decimal" placeholder="0" value={minDue} onChange={(e) => setMinDue(clean(e.target.value))} /></FieldRow>
-            <FieldRow icon={<IAlert />} tile="#ff3b30" label="Overdue"><input inputMode="decimal" placeholder="0" value={overdue} onChange={(e) => setOverdue(clean(e.target.value))} /></FieldRow>
-            <FieldRow icon={<IPie />} tile="#10a36b" label="Unbilled spends"><input inputMode="decimal" placeholder="Auto" value={unbilled} onChange={(e) => { setUnbilledTouched(true); setUnbilled(clean(e.target.value)); }} /></FieldRow>
+            <FieldRow icon={<IPie />} tile="#e5f8f2" label="Credit limit"><input inputMode="decimal" placeholder="Optional" value={limit} onChange={(e) => setLimit(clean(e.target.value))} /></FieldRow>
+            <FieldRow icon={<ICalendar />} tile="#fff3e0" label="Statement day"><input inputMode="numeric" placeholder="1–31" value={stmt} onChange={(e) => setStmt(digits(e.target.value).slice(0, 2))} /></FieldRow>
+            <FieldRow icon={<IBell />} tile="#ffeaea" label="Due day"><input inputMode="numeric" placeholder="1–31" value={dueDay} onChange={(e) => setDueDay(digits(e.target.value).slice(0, 2))} /></FieldRow>
+            <FieldRow icon={<IWallet />} tile="#e8efff" label="Total due"><input inputMode="decimal" placeholder="0" value={totalDue} onChange={(e) => setTotalDue(clean(e.target.value))} /></FieldRow>
+            <FieldRow icon={<IWallet />} tile="#e6f6ff" label="Minimum due"><input inputMode="decimal" placeholder="0" value={minDue} onChange={(e) => setMinDue(clean(e.target.value))} /></FieldRow>
+            <FieldRow icon={<IAlert />} tile="#ffeaea" label="Overdue"><input inputMode="decimal" placeholder="0" value={overdue} onChange={(e) => setOverdue(clean(e.target.value))} /></FieldRow>
+            <FieldRow icon={<IPie />} tile="#e5f8f2" label="Unbilled spends"><input inputMode="decimal" placeholder="Auto" value={unbilled} onChange={(e) => { setUnbilledTouched(true); setUnbilled(clean(e.target.value)); }} /></FieldRow>
           </Group>
         )}
 
         <Group>
-          <FieldRow icon={<IEdit />} tile="#5856d6" label="Notes"><input placeholder="Reward rate, fee waiver…" value={notes} onChange={(e) => setNotes(e.target.value)} /></FieldRow>
+          <FieldRow icon={<IEdit />} tile="#efeaff" label="Notes"><input placeholder="Reward rate, fee waiver…" value={notes} onChange={(e) => setNotes(e.target.value)} /></FieldRow>
         </Group>
         {err && <div className="group-f bad" style={{ marginTop: -10 }}>{err}</div>}
         <button type="submit" hidden />

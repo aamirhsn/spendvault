@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from './lib/store';
 import { NavCtx, type Intent, type Nav, type SpendDraft, type Tab } from './lib/nav';
 import { toast } from './components/ui';
+import { IChecklist, IScan } from './components/Icons';
 import { isDuplicateTxn, parseSms, splitMessages, toDraft } from './lib/sms';
-import { money } from './lib/format';
+import { money, todayISO } from './lib/format';
 import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
 import { ReceiptSheet } from './components/ReceiptSheet';
@@ -202,6 +203,42 @@ export default function App() {
       </>
     );
 
+  const today = todayISO();
+  const openTodoList = useMemo(() => (data.todos ?? []).filter((t) => !t.done), [data.todos]);
+  const dueTodoCount = useMemo(() => openTodoList.filter((t) => t.due && t.due <= today).length, [openTodoList, today]);
+  const miniBar = tab === 'home' ? (
+    <div className="mini-dock" role="region" aria-label="Quick actions">
+      <button
+        type="button"
+        className={`mini-dock-btn ${dueTodoCount > 0 ? 'due' : ''}`}
+        onClick={() => setTodoOpen(true)}
+        aria-label="Open to-do list"
+      >
+        <span className="mini-dock-ic amber" aria-hidden="true">
+          <IChecklist width={15} height={15} strokeWidth={2.2} />
+        </span>
+        <span className="mini-dock-lbl">To-do</span>
+        {dueTodoCount > 0 ? (
+          <span className="mini-dock-badge due num">{dueTodoCount} due</span>
+        ) : openTodoList.length > 0 ? (
+          <span className="mini-dock-badge num">{openTodoList.length}</span>
+        ) : null}
+      </button>
+      <span className="mini-dock-sep" aria-hidden="true" />
+      <button
+        type="button"
+        className="mini-dock-btn"
+        onClick={() => go('scan')}
+        aria-label="Open MCC scanner"
+      >
+        <span className="mini-dock-ic indigo" aria-hidden="true">
+          <IScan width={15} height={15} strokeWidth={2.2} />
+        </span>
+        <span className="mini-dock-lbl">Scan MCC</span>
+      </button>
+    </div>
+  ) : undefined;
+
   return (
     <NavCtx.Provider value={nav}>
       <div className="app">
@@ -215,6 +252,7 @@ export default function App() {
         tab={tab}
         onChange={go}
         onAddSpend={() => nav.newSpend()}
+        utilityBar={miniBar}
       />
       {activeReceipt && (
         <ReceiptSheet

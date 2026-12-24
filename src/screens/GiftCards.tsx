@@ -372,32 +372,77 @@ function GiftForm({ edit, onClose }: { edit?: GiftCard; onClose: () => void }) {
     onClose();
   };
 
+  const quickBrands = ['Amazon', 'Flipkart', 'Swiggy', 'Zomato', 'Myntra', 'Uber', 'Other'];
+  const previewGift: GiftCard = {
+    id: edit?.id ?? 'preview',
+    brand: name || 'Gift Card',
+    code: code.trim(),
+    pin: pin.trim(),
+    codeTail: code.trim() ? code.replace(/[\s-]/g, '').slice(-4) : edit?.codeTail,
+    value: parsedVal,
+    balance: balance === '' ? parsedVal : Number(balance) || 0,
+    expiry,
+    source: source.trim() || undefined,
+    paidAmount: liveDisc > 0 ? parsedPaid : undefined,
+    notes: '',
+    archived: false,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
   return (
     <Sheet open onClose={onClose} title={edit ? 'Edit Gift Card' : 'New Gift Card'} actions={<SaveBtn onClick={save} />} footer={<button className="btn primary" onClick={save}>{edit ? 'Save Changes' : 'Add Gift Card'}</button>}>
-      <div className="stack-lg">
-        <Group>
-          <FieldRow icon={<ITag />} tile="#ff2d55" label="Brand">
+      <div className="stack-lg form-revamp">
+        <div className="form-preview-gift anim-rise">
+          <GiftPass g={previewGift} currency={data.settings.currency} hide={false} big />
+          {liveDisc > 0 && (
+            <div className="gf-disc-pill num">
+              Saving {money(liveDisc, data.settings.currency)} · {livePct}% off
+            </div>
+          )}
+        </div>
+
+        <div className="gf-brand-chips" role="group" aria-label="Popular brands">
+          {quickBrands.map((b) => {
+            const exists = GIFT_BRANDS.some((x) => x.name === b);
+            const isSel = b === 'Other' ? brand === 'Other' : brand === b;
+            return (
+              <button
+                key={b}
+                type="button"
+                className={`gf-brand-chip ${isSel ? 'on' : ''}`}
+                onClick={() => {
+                  if (exists || b === 'Other') {
+                    setBrand(b);
+                    if (b === 'Other') setCustom('');
+                  } else {
+                    setBrand('Other');
+                    setCustom(b);
+                  }
+                }}
+              >
+                {b}
+              </button>
+            );
+          })}
+        </div>
+
+        <Group header="Brand">
+          <FieldRow icon={<ITag />} tile="#ffebf3" label="Brand">
             <select value={brand} onChange={(e) => setBrand(e.target.value)}>
               {GIFT_BRANDS.map((b) => <option key={b.name}>{b.name}</option>)}
             </select>
           </FieldRow>
-          {brand === 'Other' && <FieldRow icon={<IEdit />} tile="#ff2d55" label="Brand name"><input placeholder="Required" value={custom} onChange={(e) => setCustom(e.target.value)} /></FieldRow>}
+          {brand === 'Other' && <FieldRow icon={<IEdit />} tile="#ffebf3" label="Brand name"><input placeholder="e.g. District, Starbucks" value={custom} onChange={(e) => setCustom(e.target.value)} /></FieldRow>}
           {name && <LogoPicker name={name} label="Logo" />}
         </Group>
-        <Group footer="Stored encrypted on this device.">
-          {edit && vault === 'locked' && !edit.code && !!edit.codeTail && (
-            <button type="button" className="cell tint" onClick={() => requestUnlock('Unlock once to restore saved gift card code')}>
-              <ILock width={17} /> Restore saved code from old PIN vault
-            </button>
-          )}
-          <FieldRow icon={<IHash />} tile="#5856d6" label="Card / code"><input className="mono" autoComplete="off" spellCheck={false} placeholder="Required" value={code} onChange={(e) => setCode(e.target.value)} /></FieldRow>
-          <FieldRow icon={<ILock />} tile="#8e8e93" label="PIN"><input className="mono" autoComplete="off" spellCheck={false} placeholder="Optional" value={pin} onChange={(e) => setPin(e.target.value)} /></FieldRow>
+
+        <Group header="Value & expiry" footer={edit ? 'Balance updates automatically when you log spends with this card.' : undefined}>
+          <FieldRow icon={<IWallet />} tile="#e5f8f2" label={`Value (${data.settings.currency})`}><input inputMode="decimal" placeholder="0" value={value} onChange={(e) => setValue(clean(e.target.value))} /></FieldRow>
+          <FieldRow icon={<IPie />} tile="#e6f6ff" label="Balance"><input inputMode="decimal" placeholder={value || 'Same as value'} value={balance} onChange={(e) => setBalance(clean(e.target.value))} /></FieldRow>
+          <FieldRow icon={<ICalendar />} tile="#ffeaea" label="Expires"><input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></FieldRow>
         </Group>
-        <Group footer={edit ? 'Balance updates automatically when you log spends with this card.' : undefined}>
-          <FieldRow icon={<IWallet />} tile="#34c759" label={`Value (${data.settings.currency})`}><input inputMode="decimal" placeholder="0" value={value} onChange={(e) => setValue(clean(e.target.value))} /></FieldRow>
-          <FieldRow icon={<IPie />} tile="#30b0c7" label="Balance"><input inputMode="decimal" placeholder={value || 'Same as value'} value={balance} onChange={(e) => setBalance(clean(e.target.value))} /></FieldRow>
-          <FieldRow icon={<ICalendar />} tile="#ff3b30" label="Expires"><input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></FieldRow>
-        </Group>
+
         <Group
           header="Purchase details (optional)"
           footer={
@@ -406,13 +451,13 @@ function GiftForm({ edit, onClose }: { edit?: GiftCard; onClose: () => void }) {
               : 'Link the card you used to buy this so your credit card spend & utilisation stay accurate without double-counting.'
           }
         >
-          <FieldRow icon={<IStore />} tile="#ff9500" label="Source">
+          <FieldRow icon={<IStore />} tile="#fff3e0" label="Source">
             <input placeholder="CRED, GyFTR, Park+…" list="gc-sources" value={source} onChange={(e) => setSource(e.target.value)} />
           </FieldRow>
-          <FieldRow icon={<IWallet />} tile="#10a36b" label={`Paid (${data.settings.currency})`}>
+          <FieldRow icon={<IWallet />} tile="#e5f8f2" label={`Paid (${data.settings.currency})`}>
             <input inputMode="decimal" placeholder={value || 'Same as value'} value={paidAmount} onChange={(e) => setPaidAmount(clean(e.target.value))} />
           </FieldRow>
-          <FieldRow icon={<ICard />} tile="#007aff" label="Bought with">
+          <FieldRow icon={<ICard />} tile="#e8efff" label="Bought with">
             <select value={boughtKey} onChange={(e) => setBoughtKey(e.target.value)}>
               <option value="">Not set</option>
               {data.cards.map((c) => (
@@ -427,15 +472,26 @@ function GiftForm({ edit, onClose }: { edit?: GiftCard; onClose: () => void }) {
               <option value="other">Other</option>
             </select>
           </FieldRow>
-          <FieldRow icon={<ICalendar />} tile="#5856d6" label="Bought on">
+          <FieldRow icon={<ICalendar />} tile="#efeaff" label="Bought on">
             <input type="date" value={purchaseDate} max={todayISO()} onChange={(e) => e.target.value && setPurchaseDate(e.target.value)} />
           </FieldRow>
           <datalist id="gc-sources">
             {GC_SOURCES.map((s) => <option key={s} value={s} />)}
           </datalist>
         </Group>
+
+        <Group header="Code & PIN" footer="Encrypted on this device with AES-256-GCM.">
+          {edit && vault === 'locked' && !edit.code && !!edit.codeTail && (
+            <button type="button" className="cell tint" onClick={() => requestUnlock('Unlock once to restore saved gift card code')}>
+              <ILock width={17} /> Restore saved code from old PIN vault
+            </button>
+          )}
+          <FieldRow icon={<IHash />} tile="#f4ebff" label="Card / code"><input className="mono" autoComplete="off" spellCheck={false} placeholder="Required" value={code} onChange={(e) => setCode(e.target.value)} /></FieldRow>
+          <FieldRow icon={<ILock />} tile="#eef0f4" label="PIN"><input className="mono" autoComplete="off" spellCheck={false} placeholder="Optional" value={pin} onChange={(e) => setPin(e.target.value)} /></FieldRow>
+        </Group>
+
         <Group>
-          <FieldRow icon={<IEdit />} tile="#5856d6" label="Notes"><input placeholder="Terms, cashback note…" value={notes} onChange={(e) => setNotes(e.target.value)} /></FieldRow>
+          <FieldRow icon={<IEdit />} tile="#efeaff" label="Notes"><input placeholder="Terms, cashback note…" value={notes} onChange={(e) => setNotes(e.target.value)} /></FieldRow>
         </Group>
         {err && <div className="group-f bad" style={{ marginTop: -10 }}>{err}</div>}
       </div>

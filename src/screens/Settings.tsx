@@ -42,37 +42,72 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <Sheet open={open} onClose={onClose} title="Settings">
-      <div className="stack-lg">
-        <Group>
+      <div className="stack-lg set-revamp">
+        {/* Modern Profile & Encryption Hero */}
+        <div className="set-hero anim-rise">
+          <div className="set-hero-top">
+            <svg className="set-brand-svg" viewBox="0 0 1024 1024" width="46" height="46" aria-hidden="true">
+              <defs>
+                <linearGradient id="st-c1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ff7a59" /><stop offset="1" stopColor="#ff4d6d" /></linearGradient>
+                <linearGradient id="st-c2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffa24c" /><stop offset="1" stopColor="#ff7a59" /></linearGradient>
+                <linearGradient id="st-c3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffc94a" /><stop offset="1" stopColor="#ffa24c" /></linearGradient>
+              </defs>
+              <rect width="1024" height="1024" rx="240" fill="#fff4ea" />
+              <rect x="270" y="250" width="490" height="150" rx="75" fill="url(#st-c1)" />
+              <rect x="270" y="440" width="380" height="150" rx="75" fill="url(#st-c2)" />
+              <rect x="270" y="630" width="170" height="150" rx="75" fill="url(#st-c3)" />
+            </svg>
+            <div className="set-hero-info">
+              <div className="set-hero-title">{s.displayName ? s.displayName : 'Fiscus'}</div>
+              <span className="set-enc-pill">
+                <ILock width={11} height={11} strokeWidth={2.4} />
+                Encrypted on device · AES-256
+              </span>
+            </div>
+          </div>
+          <div className="set-stats num">
+            <div><b>{data.transactions.length}</b><span>Spends</span></div>
+            <i aria-hidden="true" />
+            <div><b>{data.cards.length}</b><span>Cards</span></div>
+            <i aria-hidden="true" />
+            <div><b>{data.giftCards.length}</b><span>Gift cards</span></div>
+          </div>
+        </div>
+
+        <Group header="Preferences">
           <FieldRow label="Your name"><input placeholder="For the greeting" value={s.displayName} onChange={(e) => set({ displayName: e.target.value.slice(0, 30) })} /></FieldRow>
           <FieldRow label="Currency">
             <select value={s.currency} onChange={(e) => set({ currency: e.target.value })}>
               {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
             </select>
           </FieldRow>
-          <FieldRow label="Appearance">
-            <select value={s.theme} onChange={(e) => set({ theme: e.target.value as Settings['theme'] })}>
-              <option value="system">Automatic</option><option value="light">Light</option><option value="dark">Dark</option>
-            </select>
-          </FieldRow>
+          <div className="cell" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+            <span className="t">Appearance</span>
+            <Segmented
+              full
+              value={s.theme}
+              options={[{ value: 'system', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]}
+              onChange={(v) => set({ theme: v })}
+            />
+          </div>
           <div className="cell"><span className="grow">Hide amounts</span><Toggle label="Hide amounts" on={s.hideAmounts} onChange={(v) => set({ hideAmounts: v })} /></div>
         </Group>
 
-        <Group header="Gift card vault" footer={vault === 'none' ? 'Your gift card codes and PINs can be protected by a 6-digit PIN. Cards and everyday data are encrypted on this device without a lock prompt.' : bioAvail === false && !biometricEnabled ? `${bioName()} isn’t available in this browser.` : `Gift card codes and PINs ask for your PIN or ${bioName()}. Cards stay encrypted on this device and open without a lock.`}>
+        <Group header="Optional PIN lock" footer={vault === 'none' ? 'All cards, gift cards, and spends are already AES-256-GCM encrypted on this device without needing a lock.' : bioAvail === false && !biometricEnabled ? `${bioName()} isn’t available in this browser.` : 'Cards and gift cards open smoothly without a prompt while staying encrypted on this device.'}>
           {vault === 'none' ? (
-            <NavRow icon={<IKey />} iconBg="var(--orange)" title="Set Up PIN" onClick={() => requestUnlock('Create a PIN for your cards')} />
+            <NavRow icon={<IKey />} iconBg="#fff3e0" title="Set up optional PIN" onClick={() => requestUnlock('Create an optional PIN for backups')} />
           ) : (
             <>
-              <NavRow icon={<IFace />} iconBg="var(--green)" title={bioName()} right={<Toggle label={bioName()} on={biometricEnabled} onChange={async (on) => {
+              <NavRow icon={<IFace />} iconBg="#e5f8f2" title={bioName()} right={<Toggle label={bioName()} on={biometricEnabled} onChange={async (on) => {
                 if (on) setPanel('bio');
-                else { await V.disableBiometric(); await store.refreshMeta(); toast(`${bioName()} turned off`, { kind: 'info', detail: 'Your PIN still opens your cards.' }); }
+                else { await V.disableBiometric(); await store.refreshMeta(); toast(`${bioName()} turned off`, { kind: 'info' }); }
               }} />} />
-              <NavRow icon={<ITimer />} iconBg="var(--indigo)" title="Lock Cards After" right={
-                <select style={{ flex: 'none', width: 'auto' }} value={s.autoLockMinutes} onChange={(e) => set({ autoLockMinutes: Number(e.target.value) })} aria-label="Lock cards after">
+              <NavRow icon={<ITimer />} iconBg="#efeaff" title="Auto-lock after" right={
+                <select style={{ flex: 'none', width: 'auto' }} value={s.autoLockMinutes} onChange={(e) => set({ autoLockMinutes: Number(e.target.value) })} aria-label="Auto-lock after">
                   {LOCKS.map((m) => <option key={m} value={m}>{m ? `${m} min` : 'Never'}</option>)}
                 </select>} />
-              <NavRow icon={<IKey />} iconBg="var(--orange)" title="Change PIN" onClick={() => setPanel('passcode')} />
-              {vault === 'unlocked' && <NavRow icon={<ILock />} iconBg="var(--gray)" title="Lock Cards Now" onClick={() => { lock(); toast('Cards locked', { kind: 'info' }); }} />}
+              <NavRow icon={<IKey />} iconBg="#fff3e0" title="Change PIN" onClick={() => setPanel('passcode')} />
+              {vault === 'unlocked' && <NavRow icon={<ILock />} iconBg="#eef0f4" title="Lock vault now" onClick={() => { lock(); toast('Vault locked', { kind: 'info' }); }} />}
             </>
           )}
         </Group>
@@ -105,21 +140,21 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         )}
 
         <Group header="Messages">
-          <NavRow icon={<IMessage />} iconBg="var(--teal)" title="Import from Bank SMS" onClick={() => { onClose(); openMessages(); }} />
-          <NavRow icon={<IRule />} iconBg="var(--indigo)" title="SMS Rules" value={`${(data.rules ?? []).length}`} onClick={() => setPanel('rules')} />
+          <NavRow icon={<IMessage />} iconBg="#e6f6ff" title="Import from Bank SMS" onClick={() => { onClose(); openMessages(); }} />
+          <NavRow icon={<IRule />} iconBg="#efeaff" title="SMS Rules" value={`${(data.rules ?? []).length}`} onClick={() => setPanel('rules')} />
         </Group>
 
-        <Group header="Data" footer="Backups are encrypted with a password you choose and can be restored on any device.">
-          <NavRow icon={<IDownload />} iconBg="var(--tint)" title="Export Encrypted Backup" onClick={async () => { if (vault === 'none' || (await requestUnlock('Unlock to include cards in the backup'))) setPanel('export'); }} />
-          <NavRow icon={<IUpload />} iconBg="var(--teal)" title="Restore from Backup" onClick={async () => { if (await requestUnlock('Restoring needs your PIN (or a new one) to protect card details')) setPanel('import'); }} />
-          <NavRow icon={<IWallet />} iconBg="var(--green)" title="Export Spends (CSV)" onClick={() => setPanel('csv')} />
+        <Group header="Data & backup" footer="Backups are encrypted with a password you choose and can be restored on any device.">
+          <NavRow icon={<IDownload />} iconBg="#e8efff" title="Export Encrypted Backup" onClick={async () => { if (vault === 'none' || (await requestUnlock('Unlock to include legacy items in the backup'))) setPanel('export'); }} />
+          <NavRow icon={<IUpload />} iconBg="#e6f6ff" title="Restore from Backup" onClick={async () => { if (await requestUnlock('Restoring needs your PIN (or a new one)')) setPanel('import'); }} />
+          <NavRow icon={<IWallet />} iconBg="#e5f8f2" title="Export Spends (CSV)" onClick={() => setPanel('csv')} />
         </Group>
 
-        <div className="group"><button className="cell danger" onClick={() => setPanel('wipe')}>Erase All Data</button></div>
+        <div className="group"><button className="cell danger" style={{ justifyContent: 'center', fontWeight: 700 }} onClick={() => setPanel('wipe')}>Erase All Data</button></div>
 
-        <div className="group-f center" style={{ lineHeight: 1.5 }}>
-          Stored only on this device, encrypted with AES-256-GCM. No accounts, no servers, no tracking.<br />
-          Fiscus 3.0 · {data.transactions.length} spends · {data.cards.length} cards · {data.giftCards.length} gift cards
+        <div className="group-f center" style={{ lineHeight: 1.55 }}>
+          No accounts, no servers, no tracking.<br />
+          Fiscus 3.0 · Stored locally on this device
         </div>
       </div>
 

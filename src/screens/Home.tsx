@@ -11,9 +11,8 @@ import { SavingsGoalsCard } from '../components/SavingsGoals';
 import { CardDuesViewSheet, SpendingViewSheet } from '../components/HomeViews';
 import { MonthCal } from '../components/MonthCal';
 import { NotificationsSheet } from '../components/NotificationsSheet';
-import { sortTodos } from '../components/Todos';
 import { buildAlerts, loadDismissedAlerts, saveDismissedAlerts } from '../lib/alerts';
-import { IBell, IChecklist, IChevron, IEdit, IMessage, IScan, ISettings } from '../components/Icons';
+import { IBell, IChevron, IEdit, IMessage, ISettings } from '../components/Icons';
 import { CBtn } from '../components/ui';
 
 /** Smooth polyline points for the 6-month Spending sparkline card. */
@@ -61,7 +60,7 @@ function FiscusLogo() {
 export function Home() {
   const { data } = useStore();
   const nav = useNav();
-  const { transactions: txns, cards, giftCards, settings, merchants } = data;
+  const { transactions: txns, cards, giftCards, settings } = data;
   const cur = settings.currency;
   const hide = settings.hideAmounts;
   const fmt = (n: number) => money(n, cur, { hide, decimals: false });
@@ -90,9 +89,6 @@ export function Home() {
     saveDismissedAlerts(next);
     setDismissedAlerts(next);
   };
-
-  const openTodos = useMemo(() => sortTodos((data.todos ?? []).filter((t) => !t.done)), [data.todos]);
-  const dueTodos = useMemo(() => openTodos.filter((t) => t.due && t.due <= today).length, [openTodos, today]);
 
   const monthStats = useMemo(() => {
     let month = 0;
@@ -272,49 +268,6 @@ export function Home() {
                 <circle cx="31" cy="18" r="3" fill="#ff6b4a" opacity="0.9" />
               </svg>
             </div>
-          </button>
-        </div>
-
-        {/* FEATURED TO-DO & MCC SCAN ACTION CARDS (Revolut · 1966373018) */}
-        <div className="act-row anim-rise d2">
-          <button
-            type="button"
-            className={`act-btn act-todo ${dueTodos > 0 ? 'has-due' : ''}`}
-            onClick={nav.openTodos}
-            aria-label="Open to-do list"
-          >
-            <span className="act-ic amber" aria-hidden="true">
-              <IChecklist width={19} height={19} strokeWidth={2} />
-            </span>
-            <span className="act-copy">
-              <b>To-do</b>
-              <small className="num">
-                {dueTodos > 0
-                  ? `${dueTodos} due today`
-                  : openTodos.length > 0
-                    ? `${openTodos.length} open`
-                    : 'All caught up'}
-              </small>
-            </span>
-            <span className="act-go" aria-hidden="true"><IChevron width={14} height={14} /></span>
-          </button>
-
-          <button
-            type="button"
-            className="act-btn act-scan"
-            onClick={() => nav.go('scan')}
-            aria-label="Open MCC scanner"
-          >
-            <span className="act-ic indigo" aria-hidden="true">
-              <IScan width={19} height={19} strokeWidth={2} />
-            </span>
-            <span className="act-copy">
-              <b>Scan MCC</b>
-              <small className="num">
-                {merchants.length > 0 ? `${merchants.length} saved` : 'Check card reward'}
-              </small>
-            </span>
-            <span className="act-go" aria-hidden="true"><IChevron width={14} height={14} /></span>
           </button>
         </div>
 
