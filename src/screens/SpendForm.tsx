@@ -419,7 +419,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
         <Sheet open onClose={closePicker} title="Other category" actions={<CBtn icon={<ICheck strokeWidth={2.6} />} label="Done" variant="primary" onClick={() => { setCategory(otherName.trim() || 'Other'); closePicker(); }} />}>
           <form onSubmit={(e) => { e.preventDefault(); setCategory(otherName.trim() || 'Other'); closePicker(); }}>
             <Group footer="Name it yourself, e.g. “Pets” or “Wedding”, or leave it blank to use Other.">
-              <FieldRow icon={<IEdit />} tile="#8e8e93" label="Category name"><input autoFocus placeholder="Optional" maxLength={30} value={otherName} onChange={(e) => setOtherName(e.target.value)} enterKeyHint="done" /></FieldRow>
+              <FieldRow icon={<IEdit />} tile="#8e8e93" label="Category name"><input placeholder="Optional" maxLength={30} value={otherName} onChange={(e) => setOtherName(e.target.value)} enterKeyHint="done" /></FieldRow>
             </Group>
             {usedCustom.length > 0 && (
               <div className="choice-row" style={{ flexWrap: 'wrap', margin: '14px 0 0', padding: 0 }}>
@@ -533,7 +533,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
           <div className="stack-lg">
             <Group footer="Optional — e.g. District, Zomato, or Swiggy Dineout when paying an offline place through an app.">
               <FieldRow icon={<IStore />} tile="#5856d6" label="Channel">
-                <input autoFocus placeholder="e.g. District" maxLength={40} value={channel} onChange={(e) => setChannel(e.target.value)} enterKeyHint="done" />
+                <input placeholder="e.g. District" maxLength={40} value={channel} onChange={(e) => setChannel(e.target.value)} enterKeyHint="done" />
               </FieldRow>
             </Group>
             <div className="choice-row" style={{ flexWrap: 'wrap', margin: 0, padding: 0 }}>
