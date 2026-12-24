@@ -6,10 +6,10 @@ import { GIFT_BRANDS, giftBackground, giftBrand, giftName } from '../lib/categor
 import { daysUntil, money, parseISO, prettyDate, round2, todayISO } from '../lib/format';
 import { gcDiscountAmt, gcDiscountPct, gcPaid, txnDiscount } from '../lib/gc';
 import { Logo, hasLogo } from '../lib/logos';
-import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, AddFab } from '../components/ui';
+import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn } from '../components/ui';
 import { useVerify } from '../components/Verify';
 import { LogoPicker } from '../components/LogoPicker';
-import { ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, IStore, ITag, IWallet } from '../components/Icons';
+import { ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, IPlus, IStore, ITag, IWallet } from '../components/Icons';
 
 const GC_SOURCES = ['CRED', 'GyFTR', 'Park+', 'Amazon', 'Magicpin', 'Maximize', 'Woohoo', 'Paytm', 'SmartBuy'];
 
@@ -73,18 +73,23 @@ export function VoucherTicket({ g, fmt, onClick }: { g: GiftCard; fmt: (n: numbe
         <span className="vt-logo"><MiniLogo brand={g.brand} /></span>
       </span>
       <span className="vt-body">
-        <span className="vt-name">
-          {g.brand}
-          {(g.codeTail || g.code) && <em> ••{g.codeTail || g.code.replace(/[\s-]/g, '').slice(-4)}</em>}
-          {g.source && <em> · {g.source}</em>}
+        <span className="vt-top">
+          <span className="vt-name">
+            {g.brand}
+            {(g.codeTail || g.code) && <em> ••{g.codeTail || g.code.replace(/[\s-]/g, '').slice(-4)}</em>}
+          </span>
+          {exp && (
+            <span className={`vt-exp${expired ? ' bad' : d != null && d <= 30 ? ' hot' : ''}`}>
+              {exp}
+            </span>
+          )}
         </span>
         <span className="vt-amt">{fmt(g.balance)}{g.value > 0 && g.value !== g.balance && <small> of {fmt(g.value)}</small>}</span>
         {g.value > 0 && <span className="vt-bar"><i style={{ width: `${pct}%`, background: b.color }} /></span>}
-        {(exp || discPct > 0) && (
-          <span className={`vt-exp${expired ? ' bad' : d != null && d <= 30 ? ' hot' : ''}`}>
-            {exp ?? ''}
-            {exp && discPct > 0 ? ' · ' : ''}
-            {discPct > 0 ? `${discPct}% off` : ''}
+        {(g.source || discPct > 0) && (
+          <span className="vt-meta">
+            {g.source && <span className="vt-tag src">{g.source}</span>}
+            {discPct > 0 && <span className="vt-tag off">{discPct}% off</span>}
           </span>
         )}
       </span>
@@ -173,7 +178,6 @@ export function GiftCards() {
 
   return (
     <div className="screen">
-      <AddFab label="Add gift card" onClick={() => setForm({ open: true })} />
       <div className="wash" style={{ ['--wash' as string]: '#ffd3e2' }} />
       <header className="topbar">
         <h1>Gift Cards</h1>
@@ -190,6 +194,12 @@ export function GiftCards() {
           <div className="big num">{fmt(total)}</div>
           <div className="foot muted">across {active.length} active card{active.length === 1 ? '' : 's'}</div>
           <ExpiryRunway cards={active.filter((g) => g.expiry)} fmt={fmt} onOpen={setDetail} />
+          <div className="gc-add-row">
+            <button type="button" className="gc-add-pill" onClick={() => setForm({ open: true })}>
+              <IPlus width={15} height={15} strokeWidth={2.5} />
+              <span>Add gift card</span>
+            </button>
+          </div>
         </div>
 
         <Segmented full value={filter} onChange={setFilter} options={[{ value: 'active', label: 'Active' }, { value: 'used', label: 'Used up' }, { value: 'archived', label: 'Archived' }]} />

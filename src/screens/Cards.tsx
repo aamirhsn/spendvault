@@ -6,10 +6,10 @@ import { FINISHES, cardFinishKey, finishFor, suggestFinish } from '../lib/finish
 import { cardLength, daysUntil, detectNetwork, digits, groupCardNumber, luhnValid, money, nextDayOfMonth, round2, todayISO } from '../lib/format';
 import { cardCycleSpend } from '../lib/gc';
 import { Logo, fileToDataUrl, hasLogo } from '../lib/logos';
-import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn, AddFab } from '../components/ui';
+import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn } from '../components/ui';
 import { DrawCheck, MorphDots, prefersReducedMotion } from '../components/Motion';
 import { LogoPicker } from '../components/LogoPicker';
-import { IAlert, IBank, IBell, ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, ITag, IUser, IWallet } from '../components/Icons';
+import { IAlert, IBank, IBell, ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, IPlus, ITag, IUser, IWallet } from '../components/Icons';
 
 /** Suggestions for the Bank field (free text still works). */
 const BANK_NAMES = ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'SBI Card', 'Kotak Mahindra Bank', 'AU Small Finance Bank', 'BOBCARD', 'IDFC FIRST Bank', 'IndusInd Bank', 'Yes Bank', 'HSBC', 'Standard Chartered', 'American Express', 'slice', 'RBL Bank', 'Federal Bank', 'OneCard'];
@@ -318,7 +318,6 @@ export function Cards() {
 
   return (
     <div className="screen sv-tab">
-      <AddFab label="Add card" onClick={() => openForm()} />
       <header className="topbar anim-rise">
         <h1>Cards</h1>
         <div className="actions" />
@@ -355,6 +354,10 @@ export function Cards() {
                     {kind === 'debit' ? `${list.length} card${list.length === 1 ? '' : 's'}` : fmt(outstanding)}
                   </div>
                 </div>
+                <button type="button" className="wp-add-btn" onClick={() => openForm()}>
+                  <IPlus width={15} height={15} strokeWidth={2.5} />
+                  <span>Add card</span>
+                </button>
               </div>
 
               {/* Quilted Leather Wallet Pouch */}
