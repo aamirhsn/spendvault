@@ -174,6 +174,9 @@ export default function App() {
 
   // Keep receipt synced if transaction is edited or deleted while open
   const activeReceipt = receipt ? data.transactions.find((x) => x.id === receipt.id) ?? null : null;
+  const today = todayISO();
+  const openTodoList = useMemo(() => (data.todos ?? []).filter((t) => !t.done), [data.todos]);
+  const dueTodoCount = useMemo(() => openTodoList.filter((t) => t.due && t.due <= today).length, [openTodoList, today]);
 
   if (status === 'loading')
     return (
@@ -203,9 +206,6 @@ export default function App() {
       </>
     );
 
-  const today = todayISO();
-  const openTodoList = useMemo(() => (data.todos ?? []).filter((t) => !t.done), [data.todos]);
-  const dueTodoCount = useMemo(() => openTodoList.filter((t) => t.due && t.due <= today).length, [openTodoList, today]);
   const miniBar = tab === 'home' ? (
     <div className="mini-dock" role="region" aria-label="Quick actions">
       <button
