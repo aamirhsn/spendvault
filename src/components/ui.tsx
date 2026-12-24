@@ -128,8 +128,31 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 }
 
 export function Segmented<T extends string>({ value, options, onChange, full }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; full?: boolean }) {
+  const activeIdx = Math.max(0, options.findIndex((o) => o.value === value));
+  const count = Math.max(1, options.length);
+  const [stretching, setStretching] = useState(false);
+  const prevIdx = useRef(activeIdx);
+  useEffect(() => {
+    if (prevIdx.current === activeIdx) return;
+    prevIdx.current = activeIdx;
+    setStretching(true);
+    const id = window.setTimeout(() => setStretching(false), 140);
+    return () => window.clearTimeout(id);
+  }, [activeIdx]);
   return (
-    <div className={`seg ${full ? 'full' : ''}`} role="tablist">
+    <div
+      className={`seg ox-seg ${full ? 'full' : ''} ${stretching ? 'stretching' : ''}`}
+      role="tablist"
+      style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+    >
+      <span
+        className="ox-seg-thumb"
+        aria-hidden="true"
+        style={{
+          width: `calc((100% - 6px) / ${count})`,
+          ['--ox-tx' as string]: `translateX(${activeIdx * 100}%)`,
+        }}
+      />
       {options.map((o) => (
         <button type="button" key={o.value} role="tab" aria-selected={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
           {o.label}

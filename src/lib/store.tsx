@@ -64,15 +64,12 @@ export const useStore = () => {
 };
 
 // ---- split / merge between the two tiers ----
-// Card fields stay in the device-key encrypted `open` tier so Cards opens without PIN/biometric locks
-// while remaining AES-256-GCM encrypted at rest. Gift card codes & PINs stay behind the PIN/biometric vault.
+// Payment cards and gift cards (including codes & PINs) live in the device-key encrypted `open` tier
+// so both tabs work seamlessly without PIN/biometric prompts while staying AES-256-GCM encrypted at rest.
 function split(d: VaultData): { pub: VaultData; sec: V.Secrets } {
   const sec = V.emptySecrets();
   const cards = d.cards.map((c) => ({ ...c, last4: c.last4 || last4(c.number) }));
-  const giftCards = d.giftCards.map((g) => {
-    sec.gifts[g.id] = { code: g.code, pin: g.pin };
-    return { ...g, codeTail: g.code ? tail(g.code) : g.codeTail, code: '', pin: '' };
-  });
+  const giftCards = d.giftCards.map((g) => ({ ...g, codeTail: g.code ? tail(g.code) : g.codeTail }));
   return { pub: { ...d, cards, giftCards }, sec };
 }
 function merge(d: VaultData, sec: V.Secrets): VaultData {
@@ -90,7 +87,16 @@ function merge(d: VaultData, sec: V.Secrets): VaultData {
         art: c.art || s.art,
       };
     }),
-    giftCards: d.giftCards.map((g) => (sec.gifts[g.id] ? { ...g, ...sec.gifts[g.id] } : g)),
+    giftCards: d.giftCards.map((g) => {
+      const s = sec.gifts[g.id];
+      if (!s) return g;
+      return {
+        ...g,
+        code: g.code || s.code,
+        pin: g.pin || s.pin,
+        codeTail: g.codeTail || (s.code ? tail(s.code) : undefined),
+      };
+    }),
   };
 }
 

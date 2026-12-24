@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 import type { SavingGoal } from '../lib/types';
 import { money, monthKey, monthLabel, round2, todayISO } from '../lib/format';
 import { ICalendar, IEdit, IPlus, ITrash, IWallet } from './Icons';
+import { prefersReducedMotion } from './Motion';
 import { DeleteRow, EditBtn, FieldRow, Group, SaveBtn, Sheet, toast } from './ui';
 
 type GoalIconDef = {
@@ -542,13 +543,21 @@ function GoalDetailSheet({ goal, onClose, onEdit }: { goal: SavingGoal; onClose:
 
   const [amount, setAmount] = useState(goal.monthlyTarget ? String(goal.monthlyTarget) : '');
   const [month, setMonth] = useState(curMonth);
+  const [celebrate, setCelebrate] = useState(false);
 
   const log = async () => {
     const v = Number(amount) || 0;
     if (!(v > 0)) return toast('Enter an amount', { kind: 'warn' });
+    const hitsGoal = saved < goal.target && saved + v >= goal.target;
     await addGoalEntry(goal.id, v, month);
     setAmount(goal.monthlyTarget ? String(goal.monthlyTarget) : '');
-    toast(`Saved ${fmt(v)} for ${goal.name}`);
+    if (hitsGoal && !prefersReducedMotion()) {
+      setCelebrate(true);
+      window.setTimeout(() => setCelebrate(false), 950);
+      toast(`Goal reached: ${goal.name}!`);
+    } else {
+      toast(`Saved ${fmt(v)} for ${goal.name}`);
+    }
   };
 
   const mUntilTarget = goal.targetMonth ? monthsUntil(goal.targetMonth, curMonth) : 0;
@@ -558,7 +567,14 @@ function GoalDetailSheet({ goal, onClose, onEdit }: { goal: SavingGoal; onClose:
   return (
     <Sheet open onClose={onClose} title={goal.name} actions={<EditBtn onClick={onEdit} />}>
       <div className="stack-lg">
-        <div className="sg-detail-hero">
+        <div className={`sg-detail-hero ${pct >= 100 ? 'complete' : ''}`}>
+          {celebrate && (
+            <div className="sg-burst" aria-hidden="true">
+              {Array.from({ length: 12 }).map((_, i) => (
+                <i key={i} style={{ ['--ang' as string]: `${i * 30}deg` }} />
+              ))}
+            </div>
+          )}
           <div className="sg-detail-ic-wrap">
             <GoalIconBadge icon={goal.icon} size="lg" />
           </div>

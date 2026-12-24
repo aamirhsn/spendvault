@@ -7,7 +7,6 @@ import { daysUntil, money, parseISO, prettyDate, round2, todayISO } from '../lib
 import { gcDiscountAmt, gcDiscountPct, gcPaid, txnDiscount } from '../lib/gc';
 import { Logo, hasLogo } from '../lib/logos';
 import { DeleteRow, Empty, FieldRow, Group, NavRow, Segmented, Sheet, copyText, toast, SaveBtn, EditBtn } from '../components/ui';
-import { useVerify } from '../components/Verify';
 import { LogoPicker } from '../components/LogoPicker';
 import { ICalendar, ICard, ICopy, IEdit, IEye, IEyeOff, IHash, ILock, IPie, IPlus, IStore, ITag, IWallet } from '../components/Icons';
 
@@ -220,9 +219,8 @@ export function GiftCards() {
 }
 
 function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; onEdit: () => void }) {
-  const { data, saveGiftCard, deleteGiftCard } = useStore();
+  const { data, saveGiftCard, deleteGiftCard, vault, requestUnlock } = useStore();
   const nav = useNav();
-  const { verify, element } = useVerify();
   const [show, setShow] = useState(false);
   const cur = data.settings.currency;
   const uses = data.transactions.filter((t) => t.giftCards.some((u) => u.giftCardId === g.id));
@@ -236,13 +234,18 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; 
       : g.boughtWith.type.toUpperCase()
     : '';
 
-  const { requestUnlock } = useStore();
-  const ready = async () => (await requestUnlock('Unlock to see gift card codes')) && (await verify());
-  const reveal = async () => (show ? setShow(false) : (await ready()) && setShow(true));
-  // Read the latest value after unlocking (codes are only in memory while the vault is open).
+  const needsLegacy = vault === 'locked' && !g.code && !!g.codeTail;
+  const ensureReady = async () => {
+    if (needsLegacy) return await requestUnlock('Unlock once to restore saved gift card code');
+    return true;
+  };
+  const reveal = async () => {
+    if (show) return setShow(false);
+    if (await ensureReady()) setShow(true);
+  };
   const copy = async (k: 'code' | 'pin', label: string) => {
-    if (!(await ready())) return;
-    await new Promise((r) => setTimeout(r, 60)); // let the unlocked values render
+    if (!(await ensureReady())) return;
+    await new Promise((r) => setTimeout(r, 40));
     copyText(document.querySelector<HTMLElement>(`[data-secret="${k}"]`)?.dataset.value ?? '', label);
   };
   const Secret = ({ label, value, k }: { label: string; value: string; k: 'code' | 'pin' }) => (
@@ -298,7 +301,6 @@ function GiftDetail({ g, onClose, onEdit }: { g: GiftCard; onClose: () => void; 
         </div>
         <DeleteRow label="Delete gift card" onConfirm={async () => { await deleteGiftCard(g.id); toast('Gift card deleted', { kind: 'info' }); onClose(); }} />
       </div>
-      {element}
     </Sheet>
   );
 }
@@ -350,7 +352,6 @@ function GiftForm({ edit, onClose }: { edit?: GiftCard; onClose: () => void }) {
     if (!name) return setErr('Enter the brand name.');
     if (!(v > 0)) return setErr('Enter the gift card value.');
     if (p != null && p > v + 0.001) return setErr('Amount paid cannot be more than the face value.');
-    if ((code.trim() || pin.trim()) && !(await requestUnlock('Unlock to save the code securely'))) return;
     const boughtWith = parseBoughtWith();
     await saveGiftCard({
       id: edit?.id,
@@ -383,8 +384,12 @@ function GiftForm({ edit, onClose }: { edit?: GiftCard; onClose: () => void }) {
           {brand === 'Other' && <FieldRow icon={<IEdit />} tile="#ff2d55" label="Brand name"><input placeholder="Required" value={custom} onChange={(e) => setCustom(e.target.value)} /></FieldRow>}
           {name && <LogoPicker name={name} label="Logo" />}
         </Group>
-        <Group footer="Codes and PINs are kept in your PIN-protected vault.">
-          {edit && vault !== 'unlocked' && <button className="cell tint" onClick={() => requestUnlock('Unlock to view or change the code')}><ILock width={17} /> Unlock to edit code & PIN</button>}
+        <Group footer="Stored encrypted on this device.">
+          {edit && vault === 'locked' && !edit.code && !!edit.codeTail && (
+            <button type="button" className="cell tint" onClick={() => requestUnlock('Unlock once to restore saved gift card code')}>
+              <ILock width={17} /> Restore saved code from old PIN vault
+            </button>
+          )}
           <FieldRow icon={<IHash />} tile="#5856d6" label="Card / code"><input className="mono" autoComplete="off" spellCheck={false} placeholder="Required" value={code} onChange={(e) => setCode(e.target.value)} /></FieldRow>
           <FieldRow icon={<ILock />} tile="#8e8e93" label="PIN"><input className="mono" autoComplete="off" spellCheck={false} placeholder="Optional" value={pin} onChange={(e) => setPin(e.target.value)} /></FieldRow>
         </Group>

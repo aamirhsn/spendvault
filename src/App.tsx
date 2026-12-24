@@ -174,7 +174,26 @@ export default function App() {
   // Keep receipt synced if transaction is edited or deleted while open
   const activeReceipt = receipt ? data.transactions.find((x) => x.id === receipt.id) ?? null : null;
 
-  if (status === 'loading') return null;
+  if (status === 'loading')
+    return (
+      <div className="fx-splash" role="status" aria-label="Unlocking Fiscus">
+        <div className="fx-splash-wrap">
+          <span className="fx-pulse-ring" aria-hidden="true" />
+          <span className="fx-pulse-ring d2" aria-hidden="true" />
+          <svg className="fx-splash-mark" viewBox="0 0 1024 1024" width="64" height="64" aria-hidden="true">
+            <defs>
+              <linearGradient id="sp-c1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ff7a59" /><stop offset="1" stopColor="#ff4d6d" /></linearGradient>
+              <linearGradient id="sp-c2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffa24c" /><stop offset="1" stopColor="#ff7a59" /></linearGradient>
+              <linearGradient id="sp-c3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffc94a" /><stop offset="1" stopColor="#ffa24c" /></linearGradient>
+            </defs>
+            <rect width="1024" height="1024" rx="240" fill="#fff4ea" />
+            <rect x="270" y="250" width="490" height="150" rx="75" fill="url(#sp-c1)" />
+            <rect x="270" y="440" width="380" height="150" rx="75" fill="url(#sp-c2)" />
+            <rect x="270" y="630" width="170" height="150" rx="75" fill="url(#sp-c3)" />
+          </svg>
+        </div>
+      </div>
+    );
   if (status === 'migrate')
     return (
       <>

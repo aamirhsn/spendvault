@@ -3,7 +3,8 @@ import { useStore } from '../lib/store';
 import { useNav } from '../lib/nav';
 import { addMonths, daysUntil, money, monthKey, monthLabel, nextDayOfMonth, todayISO } from '../lib/format';
 import { cardCycleSpend, txnEffectiveAmount } from '../lib/gc';
-import { Bars, type Point } from '../components/Charts';
+import type { Point } from '../components/Charts';
+import { ScrubBars } from '../components/HomeScrubChart';
 import { BudgetsSheet, budgetColor, fixedCats } from '../components/Budgets';
 import { CategoryBudgetsCard } from '../components/CategoryBudgetsCard';
 import { SavingsGoalsCard } from '../components/SavingsGoals';
@@ -274,22 +275,46 @@ export function Home() {
           </button>
         </div>
 
-        {/* PROMINENT TO-DO & MCC SCAN ACTIONS (above Category budgets) */}
+        {/* FEATURED TO-DO & MCC SCAN ACTION CARDS (Revolut · 1966373018) */}
         <div className="act-row anim-rise d2">
-          <button type="button" className="act-btn act-todo" onClick={nav.openTodos} aria-label="Open to-do list">
-            <IChecklist width={19} height={19} />
-            <span className="act-lbl">To-do</span>
-            {dueTodos > 0 ? (
-              <span className="act-badge due num">{dueTodos} due</span>
-            ) : openTodos.length > 0 ? (
-              <span className="act-badge num">{openTodos.length}</span>
-            ) : null}
+          <button
+            type="button"
+            className={`act-btn act-todo ${dueTodos > 0 ? 'has-due' : ''}`}
+            onClick={nav.openTodos}
+            aria-label="Open to-do list"
+          >
+            <span className="act-ic amber" aria-hidden="true">
+              <IChecklist width={19} height={19} strokeWidth={2} />
+            </span>
+            <span className="act-copy">
+              <b>To-do</b>
+              <small className="num">
+                {dueTodos > 0
+                  ? `${dueTodos} due today`
+                  : openTodos.length > 0
+                    ? `${openTodos.length} open`
+                    : 'All caught up'}
+              </small>
+            </span>
+            <span className="act-go" aria-hidden="true"><IChevron width={14} height={14} /></span>
           </button>
 
-          <button type="button" className="act-btn act-scan" onClick={() => nav.go('scan')} aria-label="Open MCC scanner">
-            <IScan width={19} height={19} />
-            <span className="act-lbl">Scan MCC</span>
-            {merchants.length > 0 && <span className="act-badge num">{merchants.length}</span>}
+          <button
+            type="button"
+            className="act-btn act-scan"
+            onClick={() => nav.go('scan')}
+            aria-label="Open MCC scanner"
+          >
+            <span className="act-ic indigo" aria-hidden="true">
+              <IScan width={19} height={19} strokeWidth={2} />
+            </span>
+            <span className="act-copy">
+              <b>Scan MCC</b>
+              <small className="num">
+                {merchants.length > 0 ? `${merchants.length} saved` : 'Check card reward'}
+              </small>
+            </span>
+            <span className="act-go" aria-hidden="true"><IChevron width={14} height={14} /></span>
           </button>
         </div>
 
@@ -307,9 +332,7 @@ export function Home() {
               Daily rhythm <IChevron width={13} />
             </button>
           </div>
-          <div className="card pad" style={{ paddingTop: 26 }}>
-            <Bars data={monthly} format={fmtC} highlight={monthly.length - 1} height={134} />
-          </div>
+          <ScrubBars data={monthly} budget={limitTotal} format={fmt} formatShort={fmtC} />
         </section>
       </div>
 

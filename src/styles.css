@@ -411,7 +411,8 @@ button.cell:active, a.cell:active { background: var(--fill); }
   .sf-amt-tick { animation: none !important; }
   .pcard-wrap.tiltable .pcard { transform: none !important; }
   .pcard-holo { opacity: 0 !important; }
-  .ox-dots i, .ox-ring .r1, .ox-ring .r2, .ox-voucher, .ox-check path, .ox-bar-fill, .sf-err { animation: none !important; stroke-dashoffset: 0 !important; }
+  .ox-dots i, .ox-ring .r1, .ox-ring .r2, .ox-voucher, .ox-check path, .ox-bar-fill, .sf-err, .fx-pulse-ring, .fx-splash-mark, .sp-list-rise, .sg-burst i, .act-btn.has-due { animation: none !important; stroke-dashoffset: 0 !important; }
+  .fx-pulse-ring { opacity: 0 !important; }
   .sf-page { animation: none !important; }
 }
 
@@ -4517,3 +4518,381 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
 .bento-tile:active,
 .act-btn:active { transform: scale(0.965); }
 .msplit-row:active { transform: scale(0.985); }
+
+/* =====================================================================
+   Open UI Pack v2
+   - Sliding spring pill on Segmented (Revolut · 1327194006)
+   - Redesigned To-do & Scan MCC quick-action cards (Revolut · 1966373018)
+   - Swipe-right-to-complete To-dos + Clear check (Clear · 1939126436 & 1779917968)
+   - Scrubbable 6-month Spending chart (Revolut · 1667894422)
+   - Saving goal 100% milestone burst (Revolut · 1878214014)
+   - Breathing splash/unlock pulse (Fi Money · 1487012690)
+   - Smooth category chip row transition (Spends)
+   ===================================================================== */
+
+/* 1. Sliding Spring Segmented Control */
+.seg.ox-seg {
+  position: relative;
+  display: grid;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--fill);
+  align-items: center;
+}
+.seg.ox-seg button {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+  transition: color 0.2s ease;
+}
+.seg.ox-seg button.on {
+  color: var(--label);
+  font-weight: 700;
+}
+.ox-seg-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.16), inset 0 0 0 0.5px rgba(15, 23, 42, 0.06);
+  transform: var(--ox-tx, translateX(0%));
+  transition: transform 0.36s var(--spring);
+  pointer-events: none;
+}
+:root[data-theme='dark'] .ox-seg-thumb {
+  background: #3a3a3c;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.45), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+.seg.ox-seg.stretching .ox-seg-thumb {
+  transform: var(--ox-tx, translateX(0%)) scaleX(1.08);
+}
+
+/* 2. Redesigned To-do & Scan MCC Action Cards (overrides earlier .act-* pill style) */
+.act-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.act-btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  height: auto !important;
+  min-height: 64px;
+  padding: 11px 12px !important;
+  border-radius: 20px !important;
+  background: var(--card) !important;
+  color: var(--label) !important;
+  text-align: left;
+  box-shadow: inset 0 0 0 0.5px var(--sep), 0 8px 22px -18px rgba(15, 23, 42, 0.28) !important;
+}
+.act-btn.has-due {
+  animation: act-due-pulse 2.6s ease-in-out infinite;
+}
+@keyframes act-due-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 0.5px var(--sep), 0 8px 22px -18px rgba(15, 23, 42, 0.28); }
+  50% { box-shadow: inset 0 0 0 1.4px rgba(217, 119, 6, 0.55), 0 10px 24px -14px rgba(217, 119, 6, 0.34); }
+}
+.act-ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.act-ic.amber { background: #fff3e0; color: #d97706 !important; }
+.act-ic.indigo { background: #e8efff; color: #2563eb !important; }
+:root[data-theme='dark'] .act-ic.amber { background: rgba(245, 158, 11, 0.22); color: #fcd34d !important; }
+:root[data-theme='dark'] .act-ic.indigo { background: rgba(59, 130, 246, 0.22); color: #93c5fd !important; }
+.act-ic svg { color: currentColor !important; }
+.act-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.act-copy b {
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.act-copy small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--label-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.act-btn.has-due .act-copy small { color: #d97706; }
+:root[data-theme='dark'] .act-btn.has-due .act-copy small { color: #fcd34d; }
+.act-go {
+  color: var(--label-3);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+/* 3. Swipe-right-to-complete To-dos */
+.todo-swipe {
+  position: relative;
+  overflow: hidden;
+  background: #10a36b;
+  transition: max-height 0.28s var(--ease), opacity 0.22s ease;
+  max-height: 84px;
+}
+.todo-swipe.completing {
+  max-height: 0;
+  opacity: 0;
+}
+.todo-swipe-bg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 16px;
+  color: #fff;
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 750;
+  pointer-events: none;
+}
+.todo-swipe-fg {
+  position: relative;
+  z-index: 1;
+  background: var(--card);
+  touch-action: pan-y;
+  transition: transform 0.26s var(--spring);
+}
+.todo-swipe-fg.dragging { transition: none; }
+.todo-cleared-pop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 0.5px var(--sep);
+  font-family: var(--display);
+  font-size: 14px;
+}
+.todo-cleared-ring {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: #0b7a4c;
+  display: grid;
+  place-items: center;
+}
+:root[data-theme='dark'] .todo-cleared-ring { color: #6ee7b7; }
+
+/* 4. Scrubbable 6-Month Chart */
+.scrub-card {
+  padding: 16px 16px 14px;
+  border-radius: 24px;
+}
+.scrub-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.scrub-lbl {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--label-2);
+}
+.scrub-amt {
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  margin-top: 2px;
+  transition: color 0.2s ease;
+}
+.scrub-amt.good { color: #0b7a4c; }
+.scrub-amt.over { color: var(--red); }
+:root[data-theme='dark'] .scrub-amt.good { color: #6ee7b7; }
+.scrub-pill {
+  font-family: var(--display);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.scrub-pill.muted { background: var(--fill); color: var(--label-2); }
+.scrub-pill.good { background: color-mix(in srgb, var(--green) 15%, transparent); color: #0b7a4c; }
+.scrub-pill.over { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+:root[data-theme='dark'] .scrub-pill.good { color: #6ee7b7; }
+.scrub-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  align-items: end;
+  gap: 8px;
+  height: 118px;
+  padding-top: 8px;
+  touch-action: pan-y;
+  user-select: none;
+}
+.scrub-guide {
+  position: absolute;
+  top: 0;
+  bottom: 22px;
+  width: 1.5px;
+  background: color-mix(in srgb, var(--label) 14%, transparent);
+  transition: left 0.16s var(--ease);
+  pointer-events: none;
+}
+.scrub-col {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: none;
+  padding: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  cursor: pointer;
+}
+.scrub-col:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; border-radius: 8px; }
+.scrub-bar {
+  position: relative;
+  width: 100%;
+  max-width: 34px;
+  border-radius: 10px 10px 5px 5px;
+  background: color-mix(in srgb, var(--tint) 24%, transparent);
+  transform-origin: bottom;
+  transition: background 0.2s ease, transform 0.22s var(--spring);
+}
+.scrub-bar.on {
+  background: var(--tint);
+  transform: scaleY(1.04);
+}
+.scrub-bar.on.good { background: #10a36b; }
+.scrub-bar.on.over { background: var(--red); }
+.scrub-bar.on::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: inherit;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent);
+}
+.scrub-tick {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.scrub-tick.on {
+  color: var(--label);
+  font-weight: 750;
+}
+
+/* 5. Saving Goal Milestone Burst */
+.sg-detail-hero { position: relative; overflow: hidden; }
+.sg-detail-hero.complete {
+  background: linear-gradient(155deg, #c2f5db 0%, #defce9 100%);
+}
+:root[data-theme='dark'] .sg-detail-hero.complete {
+  background: linear-gradient(155deg, #13402c 0%, #1d573d 100%);
+}
+.sg-burst {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.sg-burst i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #10a36b;
+  animation: sg-burst-fly 0.72s var(--ease) forwards;
+}
+.sg-burst i:nth-child(3n) { background: #2563eb; }
+.sg-burst i:nth-child(3n+1) { background: #f59e0b; }
+.sg-burst i:nth-child(4n) { background: #ec4899; }
+@keyframes sg-burst-fly {
+  0% { transform: rotate(var(--ang)) translateX(10px) scale(1); opacity: 1; }
+  100% { transform: rotate(var(--ang)) translateX(76px) scale(0.25); opacity: 0; }
+}
+
+/* 6. Breathing Splash / Unlock Pulse */
+.fx-splash {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+.fx-splash-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+}
+.fx-pulse-ring {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  border-radius: 22px;
+  border: 2px solid #ff7a59;
+  opacity: 0;
+  animation: fx-ring-expand 2s ease-out infinite;
+}
+.fx-pulse-ring.d2 { animation-delay: 0.7s; }
+@keyframes fx-ring-expand {
+  0% { transform: scale(0.95); opacity: 0.55; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+.fx-splash-mark {
+  position: relative;
+  z-index: 2;
+  border-radius: 16px;
+  animation: fx-breathe 2s ease-in-out infinite;
+}
+@keyframes fx-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+/* 7. Smooth Category Chip List Rise (Spends) */
+.sp-list-rise {
+  animation: sp-rise-in 0.24s var(--ease);
+}
+@keyframes sp-rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}

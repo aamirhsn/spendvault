@@ -103,9 +103,29 @@ export function Spends() {
 
           {usedCats.size > 1 && (
             <div className="chips">
-              <button type="button" className={`chip ${!cat ? 'on' : ''}`} onClick={() => setCat(null)}>All</button>
+              <button
+                type="button"
+                className={`chip ${!cat ? 'on' : ''}`}
+                onClick={(e) => {
+                  setCat(null);
+                  e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }}
+              >
+                All
+              </button>
               {[...CATEGORIES.map((c) => c.name).filter((n) => usedCats.has(n)), ...[...usedCats].filter(isCustomCategory)].map((n) => (
-                <button type="button" key={n} className={`chip ${cat === n ? 'on' : ''}`} onClick={() => setCat(cat === n ? null : n)}>{n}</button>
+                <button
+                  type="button"
+                  key={n}
+                  className={`chip ${cat === n ? 'on' : ''}`}
+                  onClick={(e) => {
+                    const next = cat === n ? null : n;
+                    setCat(next);
+                    e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                  }}
+                >
+                  {n}
+                </button>
               ))}
             </div>
           )}
@@ -120,7 +140,7 @@ export function Spends() {
               action={<button type="button" className="btn primary" onClick={() => nav.newSpend()}>Add spend</button>}
             />
           ) : (
-            <div>
+            <div key={`${month}-${cat ?? 'all'}`} className="sp-list-rise">
               {groups.map(([date, list]) => (
                 <section key={date}>
                   <div className="date-h">
