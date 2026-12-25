@@ -149,7 +149,6 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
   const fmt = (n: number) => money(n, settings.currency);
   const [picker, setPicker] = useState<null | 'category' | 'other' | 'pay' | 'date' | 'merchant' | 'gift' | 'channel'>(null);
   const pickerOpenerRef = useRef<HTMLElement | null>(null);
-  const [amtTick, setAmtTick] = useState(0);
   const openPicker = (next: 'category' | 'other' | 'pay' | 'date' | 'merchant' | 'gift' | 'channel', el?: HTMLElement | null) => {
     pickerOpenerRef.current = el ?? (document.activeElement as HTMLElement | null);
     setPicker(next);
@@ -166,7 +165,6 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
 
   const press = useCallback((k: string) => {
     setError('');
-    setAmtTick((n) => n + 1);
     setAmount((cur) => {
       if (k === 'del') return cur.slice(0, -1);
       if (k === '.') return cur.includes('.') ? cur : (cur || '0') + '.';
@@ -248,7 +246,7 @@ export function SpendForm({ draft, edit, onClose }: { draft?: SpendDraft; edit?:
 
             <div className={`sf-amount ${amtSizeCls} ${amount ? '' : 'empty'} ${error ? 'shake' : ''}`} aria-label={`Amount ${fmt(amt)}`}>
               <span className="cur">{currencySymbol(settings.currency)}</span>
-              <span key={amtTick} className="digits sf-amt-tick">{display}</span>
+              <span className="digits num">{display}</span>
             </div>
 
           <div className="sf-live-meta num" aria-live="polite">

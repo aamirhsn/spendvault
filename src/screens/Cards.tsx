@@ -228,7 +228,9 @@ export function Cards() {
 
   const list = cards.filter((c) => c.kind === kind);
   const credit = cards.filter((c) => c.kind === 'credit');
-  const outstanding = credit.reduce((a, c) => a + (c.totalDue ?? 0) + (c.overdue ?? 0), 0);
+  const billedTotal = credit.reduce((a, c) => a + (c.totalDue ?? 0) + (c.overdue ?? 0), 0);
+  const unbilledTotal = credit.reduce((a, c) => a + cardCycleSpend(c, transactions, data.giftCards), 0);
+  const outstanding = billedTotal + unbilledTotal;
   const current = detail ? cards.find((c) => c.id === detail) : undefined;
 
   const commitExpanded = (next: boolean) => {
@@ -353,6 +355,11 @@ export function Cards() {
                   <div className="wp-amt num">
                     {kind === 'debit' ? `${list.length} card${list.length === 1 ? '' : 's'}` : fmt(outstanding)}
                   </div>
+                  {kind === 'credit' && (billedTotal > 0 || unbilledTotal > 0) && (
+                    <div className="wp-sub num">
+                      Billed {fmt(billedTotal)} · Unbilled {fmt(unbilledTotal)}
+                    </div>
+                  )}
                 </div>
                 <button type="button" className="wp-add-btn" onClick={() => openForm()}>
                   <IPlus width={15} height={15} strokeWidth={2.5} />

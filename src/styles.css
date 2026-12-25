@@ -4912,6 +4912,68 @@ input[type='password']::placeholder { letter-spacing: -0.01em; }
   width: 100%;
   margin: 0;
 }
+.wp-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-2);
+  margin-top: 3px;
+}
+
+/* Lock Add Spend hero, amount, live pill, and save button heights so numpad NEVER shifts */
+.sf-hero {
+  height: 224px !important;
+  min-height: 224px !important;
+  max-height: 224px !important;
+  flex: none !important;
+  overflow: hidden !important;
+  padding: 16px 14px !important;
+  gap: 10px !important;
+}
+.sf-amount {
+  height: 68px !important;
+  min-height: 68px !important;
+  flex: none !important;
+  align-items: center !important;
+  font-variant-numeric: tabular-nums !important;
+  transition: none !important;
+}
+.sf-live-meta {
+  height: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+  flex: none !important;
+  margin-top: -2px !important;
+  overflow: hidden !important;
+}
+.sf-live-pill {
+  white-space: nowrap !important;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sf-pills,
+.sf-pad-wrap {
+  flex: none !important;
+}
+.sf-save {
+  height: 54px !important;
+  min-height: 54px !important;
+  max-height: 54px !important;
+  flex: none !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  margin-top: 4px !important;
+}
+.sf-save-sub {
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 48%;
+}
+.sf-page-body > .sf {
+  min-height: 0 !important;
+  justify-content: flex-start !important;
+}
 .mini-dock {
   pointer-events: auto;
   display: flex;
